@@ -1,0 +1,116 @@
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from tournament_hub.domain.enums import (
+    MatchStatus,
+    RegistrationStatus,
+    TournamentFormat,
+    TournamentStatus,
+    UserRole,
+)
+
+
+class UserCreate(BaseModel):
+    display_name: str = Field(min_length=2, max_length=80)
+    role: UserRole = UserRole.PLAYER
+
+
+class UserRead(BaseModel):
+    id: UUID
+    display_name: str
+    role: UserRole
+    rating: int
+
+    model_config = {"from_attributes": True}
+
+
+class DevTokenRequest(BaseModel):
+    user_id: UUID
+    role: str = "organizer"
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class TeamCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    tag: str = Field(min_length=2, max_length=12, pattern=r"^[A-Za-z0-9_-]+$")
+    captain_id: UUID
+
+
+class TeamRead(BaseModel):
+    id: UUID
+    name: str
+    tag: str
+    captain_id: UUID
+    rating: int
+
+    model_config = {"from_attributes": True}
+
+
+class TournamentCreate(BaseModel):
+    name: str = Field(min_length=3, max_length=160)
+    slug: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    description: str = ""
+    game: str = Field(min_length=2, max_length=80)
+    format: TournamentFormat = TournamentFormat.SINGLE_ELIMINATION
+    organizer_id: UUID
+    max_participants: int = Field(default=16, ge=2, le=1024)
+
+
+class TournamentRead(BaseModel):
+    id: UUID
+    name: str
+    slug: str
+    description: str
+    game: str
+    format: TournamentFormat
+    status: TournamentStatus
+    max_participants: int
+
+    model_config = {"from_attributes": True}
+
+
+class RegistrationCreate(BaseModel):
+    team_id: UUID
+
+
+class RegistrationRead(BaseModel):
+    id: UUID
+    team_id: UUID
+    status: RegistrationStatus
+    checked_in: bool
+    seed: int | None
+
+    model_config = {"from_attributes": True}
+
+
+class ResultCreate(BaseModel):
+    submitted_by_team_id: UUID
+    score_a: int = Field(ge=0, le=99)
+    score_b: int = Field(ge=0, le=99)
+
+
+class DisputeCreate(BaseModel):
+    opened_by_team_id: UUID
+    reason: str = Field(min_length=3, max_length=80)
+    description: str = Field(min_length=10, max_length=4000)
+
+
+class MatchRead(BaseModel):
+    id: UUID
+    number: int
+    round_number: int
+    participant_a_id: UUID | None
+    participant_b_id: UUID | None
+    winner_id: UUID | None
+    score_a: int | None
+    score_b: int | None
+    status: MatchStatus
+    next_match_number: int | None
+    next_slot: str | None
+
+    model_config = {"from_attributes": True}
