@@ -132,7 +132,10 @@ async def _attach_identity(
     )
     await session.commit()
     await session.refresh(identity)
-    return LinkCodeConfirmed(user_id=code.user_id, identity=UserIdentityRead.model_validate(identity))
+    return LinkCodeConfirmed(
+        user_id=code.user_id,
+        identity=UserIdentityRead.model_validate(identity),
+    )
 
 
 @router.get("/me/identities", response_model=list[UserIdentityRead])

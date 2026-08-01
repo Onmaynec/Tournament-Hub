@@ -113,7 +113,9 @@ async def link_account(message: Message, command: CommandObject) -> None:
             await message.answer("✅ Telegram успешно привязан к единому аккаунту.")
         return
     if argument.lower() != "discord":
-        await message.answer("Поддерживается: <code>/link discord</code> или <code>/link КОД</code>.")
+        await message.answer(
+            "Поддерживается: <code>/link discord</code> или <code>/link КОД</code>."
+        )
         return
     payload = identity_payload(message.from_user) | {"target_platform": "discord"}
     data = await api_post("/integrations/link-codes", payload)

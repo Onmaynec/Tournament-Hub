@@ -23,13 +23,17 @@ def upgrade() -> None:
     team_columns = {column["name"] for column in inspector.get_columns("teams")}
     with op.batch_alter_table("teams") as batch:
         if "max_members" not in team_columns:
-            batch.add_column(sa.Column("max_members", sa.Integer(), nullable=False, server_default="5"))
+            batch.add_column(
+                sa.Column("max_members", sa.Integer(), nullable=False, server_default="5")
+            )
         if "max_substitutes" not in team_columns:
             batch.add_column(
                 sa.Column("max_substitutes", sa.Integer(), nullable=False, server_default="2")
             )
         if "roster_locked_at" not in team_columns:
-            batch.add_column(sa.Column("roster_locked_at", sa.DateTime(timezone=True), nullable=True))
+            batch.add_column(
+                sa.Column("roster_locked_at", sa.DateTime(timezone=True), nullable=True)
+            )
 
     member_columns = {column["name"] for column in inspector.get_columns("team_members")}
     if "role" not in member_columns:
@@ -48,7 +52,8 @@ def upgrade() -> None:
         op.execute(
             sa.text(
                 "UPDATE team_members SET role = 'CAPTAIN' "
-                "WHERE user_id IN (SELECT captain_id FROM teams WHERE teams.id = team_members.team_id)"
+                "WHERE user_id IN (SELECT captain_id FROM teams "
+                "WHERE teams.id = team_members.team_id)"
             )
         )
 
