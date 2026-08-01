@@ -35,22 +35,20 @@ replace(
                 await desired_member.add_roles(role, reason=f\"Tournament Hub {key} sync\")
 """,
 )
-for field in ("name", "tag", "max_members", "max_substitutes"):
+for field in (
+    "name",
+    "tag",
+    "max_members",
+    "max_substitutes",
+    "slug",
+    "game",
+    "max_participants",
+):
     replace(
         "apps/discord_bot/main.py",
         f"    {field} = discord.ui.TextInput(",
         f"    {field}: discord.ui.TextInput[Any] = discord.ui.TextInput(",
     )
-for field in ("name", "slug", "game", "max_participants"):
-    old = f"    {field} = discord.ui.TextInput("
-    new = f"    {field}: discord.ui.TextInput[Any] = discord.ui.TextInput("
-    path = Path("apps/discord_bot/main.py")
-    text = path.read_text()
-    index = text.find("class TournamentCreateModal")
-    before, after = text[:index], text[index:]
-    if old not in after:
-        raise SystemExit(f"Expected tournament modal field missing: {field}")
-    path.write_text(before + after.replace(old, new, 1))
 
 replace(
     "src/tournament_hub/infrastructure/delivery.py",
