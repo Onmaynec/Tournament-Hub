@@ -3,8 +3,9 @@ from __future__ import annotations
 import asyncio
 import json
 import smtplib
+from collections.abc import Awaitable
 from email.message import EmailMessage
-from typing import Any, Awaitable, cast
+from typing import Any, cast
 
 import httpx
 from redis.asyncio import Redis

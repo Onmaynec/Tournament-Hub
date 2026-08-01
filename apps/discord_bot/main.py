@@ -398,10 +398,16 @@ async def discord_sync(interaction: discord.Interaction, tournament_id: str) -> 
 
 
 class TeamCreateModal(discord.ui.Modal, title="Создать команду"):
-    name: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Название", min_length=2, max_length=100)
+    name: discord.ui.TextInput[Any] = discord.ui.TextInput(
+        label="Название", min_length=2, max_length=100
+    )
     tag: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Тег", min_length=2, max_length=12)
-    max_members: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Игроков в основе", default="5", max_length=2)
-    max_substitutes: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Запасных", default="2", max_length=2)
+    max_members: discord.ui.TextInput[Any] = discord.ui.TextInput(
+        label="Игроков в основе", default="5", max_length=2
+    )
+    max_substitutes: discord.ui.TextInput[Any] = discord.ui.TextInput(
+        label="Запасных", default="2", max_length=2
+    )
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         payload = discord_identity(interaction.user) | {
@@ -429,10 +435,18 @@ async def team_create(interaction: discord.Interaction) -> None:
 
 
 class TournamentCreateModal(discord.ui.Modal, title="Создать турнир"):
-    name: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Название", min_length=3, max_length=160)
-    slug: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Slug", placeholder="weekend-cup", max_length=180)
-    game: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Игра", min_length=2, max_length=80)
-    max_participants: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Максимум команд", default="16", max_length=4)
+    name: discord.ui.TextInput[Any] = discord.ui.TextInput(
+        label="Название", min_length=3, max_length=160
+    )
+    slug: discord.ui.TextInput[Any] = discord.ui.TextInput(
+        label="Slug", placeholder="weekend-cup", max_length=180
+    )
+    game: discord.ui.TextInput[Any] = discord.ui.TextInput(
+        label="Игра", min_length=2, max_length=80
+    )
+    max_participants: discord.ui.TextInput[Any] = discord.ui.TextInput(
+        label="Максимум команд", default="16", max_length=4
+    )
 
     def __init__(self, tournament_format: str) -> None:
         super().__init__()
