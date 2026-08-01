@@ -1,0 +1,64 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import ORJSONResponse
+from prometheus_client import Counter
+
+from tournament_hub.infrastructure.config import get_settings
+from tournament_hub.infrastructure.database import Base, engine
+from tournament_hub.presentation.routes import (
+    exports,
+    identities,
+    matches,
+    notifications,
+    seasons,
+    system,
+    teams,
+    tournaments,
+)
+
+settings = get_settings()
+requests_total = Counter("tournament_hub_requests_total", "HTTP requests", ["method", "path"])
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if settings.database_url.startswith("sqlite"):
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+    yield
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title=settings.app_name,
+        version="0.3.0",
+        docs_url="/api/docs",
+        openapi_url="/api/openapi.json",
+        default_response_class=ORJSONResponse,
+        lifespan=lifespan,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.middleware("http")
+    async def collect_metrics(request, call_next):  # type: ignore[no-untyped-def]
+        response = await call_next(request)
+        requests_total.labels(request.method, request.url.path).inc()
+        return response
+
+    app.include_router(system.router)
+    app.include_router(tournaments.router)
+    app.include_router(teams.router)
+    app.include_router(identities.router)
+    app.include_router(notifications.router)
+    app.include_router(matches.router)
+    app.include_router(seasons.router)
+    app.include_router(exports.router)
+    return app

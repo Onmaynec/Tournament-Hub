@@ -1,0 +1,281 @@
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, Field, model_validator
+
+from tournament_hub.domain.enums import (
+    BracketStage,
+    IdentityPlatform,
+    InvitationStatus,
+    MatchStatus,
+    NotificationChannel,
+    RegistrationStatus,
+    SeasonStatus,
+    TeamMemberRole,
+    TournamentFormat,
+    TournamentStatus,
+    UserRole,
+)
+
+
+class UserCreate(BaseModel):
+    display_name: str = Field(min_length=2, max_length=80)
+    role: UserRole = UserRole.PLAYER
+
+
+class UserRead(BaseModel):
+    id: UUID
+    display_name: str
+    role: UserRole
+    rating: int
+
+    model_config = {"from_attributes": True}
+
+
+class DevTokenRequest(BaseModel):
+    user_id: UUID
+    role: str = "organizer"
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class UserIdentityRead(BaseModel):
+    id: UUID
+    user_id: UUID
+    platform: IdentityPlatform
+    external_id: str
+    username: str | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class LinkCodeIssue(BaseModel):
+    source_platform: IdentityPlatform
+    target_platform: IdentityPlatform
+
+
+class LinkCodeResponse(BaseModel):
+    code: str
+    expires_in: int
+    target_platform: IdentityPlatform
+
+
+class LinkCodeConfirm(BaseModel):
+    code: str = Field(min_length=8, max_length=12)
+    platform: IdentityPlatform
+    external_id: str = Field(min_length=1, max_length=128)
+    username: str | None = Field(default=None, max_length=128)
+
+
+class LinkCodeConfirmed(BaseModel):
+    user_id: UUID
+    identity: UserIdentityRead
+
+
+class IntegrationIdentity(BaseModel):
+    platform: IdentityPlatform
+    external_id: str = Field(min_length=1, max_length=128)
+    username: str | None = Field(default=None, max_length=128)
+    display_name: str = Field(min_length=2, max_length=80)
+
+
+class IntegrationLinkCodeIssue(IntegrationIdentity):
+    target_platform: IdentityPlatform
+
+
+class IntegrationUnlink(BaseModel):
+    source_platform: IdentityPlatform
+    source_external_id: str = Field(min_length=1, max_length=128)
+    target_platform: IdentityPlatform
+
+
+class TeamCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    tag: str = Field(min_length=2, max_length=12, pattern=r"^[A-Za-z0-9_-]+$")
+    captain_id: UUID
+    max_members: int = Field(default=5, ge=1, le=20)
+    max_substitutes: int = Field(default=2, ge=0, le=10)
+
+
+class TeamRead(BaseModel):
+    id: UUID
+    name: str
+    tag: str
+    captain_id: UUID
+    rating: int
+    max_members: int
+    max_substitutes: int
+    roster_locked_at: datetime | None
+
+    model_config = {"from_attributes": True}
+
+
+class TeamMemberRead(BaseModel):
+    id: UUID
+    team_id: UUID
+    user_id: UUID
+    role: TeamMemberRole
+    is_substitute: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class TeamInvitationCreate(BaseModel):
+    invited_user_id: UUID
+    role: TeamMemberRole = TeamMemberRole.PLAYER
+    expires_in_hours: int = Field(default=72, ge=1, le=168)
+
+
+class TeamInvitationRead(BaseModel):
+    id: UUID
+    token: str
+    team_id: UUID
+    invited_user_id: UUID
+    created_by_id: UUID
+    role: TeamMemberRole
+    status: InvitationStatus
+    expires_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class RosterLockUpdate(BaseModel):
+    locked_at: datetime | None
+
+
+class NotificationPreferenceRead(BaseModel):
+    user_id: UUID
+    channel: NotificationChannel
+    team_updates: bool
+    tournament_updates: bool
+    match_reminders: bool
+    dispute_updates: bool
+
+    model_config = {"from_attributes": True}
+
+
+class NotificationPreferenceUpdate(BaseModel):
+    channel: NotificationChannel | None = None
+    team_updates: bool | None = None
+    tournament_updates: bool | None = None
+    match_reminders: bool | None = None
+    dispute_updates: bool | None = None
+
+
+class TournamentCreate(BaseModel):
+    name: str = Field(min_length=3, max_length=160)
+    slug: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    description: str = ""
+    game: str = Field(min_length=2, max_length=80)
+    format: TournamentFormat = TournamentFormat.SINGLE_ELIMINATION
+    organizer_id: UUID
+    season_id: UUID | None = None
+    max_participants: int = Field(default=16, ge=2, le=1024)
+
+
+class TournamentRead(BaseModel):
+    id: UUID
+    name: str
+    slug: str
+    description: str
+    game: str
+    format: TournamentFormat
+    status: TournamentStatus
+    season_id: UUID | None
+    max_participants: int
+
+    model_config = {"from_attributes": True}
+
+
+class RegistrationCreate(BaseModel):
+    team_id: UUID
+
+
+class RegistrationRead(BaseModel):
+    id: UUID
+    team_id: UUID
+    status: RegistrationStatus
+    checked_in: bool
+    seed: int | None
+
+    model_config = {"from_attributes": True}
+
+
+class ResultCreate(BaseModel):
+    submitted_by_team_id: UUID
+    score_a: int = Field(ge=0, le=99)
+    score_b: int = Field(ge=0, le=99)
+
+
+class DisputeCreate(BaseModel):
+    opened_by_team_id: UUID
+    reason: str = Field(min_length=3, max_length=80)
+    description: str = Field(min_length=10, max_length=4000)
+
+
+class MatchRead(BaseModel):
+    id: UUID
+    number: int
+    round_number: int
+    bracket_stage: BracketStage
+    participant_a_id: UUID | None
+    participant_b_id: UUID | None
+    winner_id: UUID | None
+    score_a: int | None
+    score_b: int | None
+    status: MatchStatus
+    next_match_number: int | None
+    next_slot: str | None
+    loser_next_match_number: int | None
+    loser_next_slot: str | None
+
+    model_config = {"from_attributes": True}
+
+
+class StandingRead(BaseModel):
+    position: int
+    participant_id: UUID
+    name: str
+    played: int
+    wins: int
+    draws: int
+    losses: int
+    score_for: int
+    score_against: int
+    score_difference: int
+    points: int
+
+
+class SeasonCreate(BaseModel):
+    name: str = Field(min_length=3, max_length=120)
+    game: str = Field(min_length=2, max_length=80)
+    starts_at: datetime
+    ends_at: datetime
+
+    @model_validator(mode="after")
+    def validate_dates(self) -> "SeasonCreate":
+        if self.ends_at <= self.starts_at:
+            raise ValueError("ends_at must be later than starts_at")
+        return self
+
+
+class SeasonRead(BaseModel):
+    id: UUID
+    name: str
+    game: str
+    status: SeasonStatus
+    starts_at: datetime
+    ends_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class PublicTournamentRead(TournamentRead):
+    registrations: int
+    matches: list[MatchRead]
+    standings: list[StandingRead]

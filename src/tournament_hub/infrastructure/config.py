@@ -1,0 +1,38 @@
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_name: str = "Tournament Hub"
+    app_env: str = "development"
+    app_debug: bool = False
+    app_secret_key: str = Field(default="development-only-change-me", min_length=16)
+    database_url: str = "sqlite+aiosqlite:///./tournament_hub.sqlite3"
+    redis_url: str = "redis://localhost:6379/0"
+    api_base_url: str = "http://localhost:8000/api/v1"
+    public_base_url: str = "http://localhost"
+    jwt_algorithm: str = "HS256"
+    jwt_access_minutes: int = 30
+    jwt_refresh_days: int = 14
+    telegram_bot_token: str = ""
+    discord_bot_token: str = ""
+    discord_client_id: str = ""
+    discord_client_secret: str = ""
+    discord_redirect_uri: str = "http://localhost/api/v1/auth/discord/callback"
+    bot_service_token: str = "development-bot-service-token"
+    link_code_ttl_seconds: int = 600
+    cors_origins: str = "http://localhost,http://localhost:5173"
+    log_level: str = "INFO"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [value.strip() for value in self.cors_origins.split(",") if value.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
