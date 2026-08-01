@@ -182,6 +182,7 @@ async def integration_upsert_discord_config(
     add_audit_log(
         session,
         action="discord.config.bot_synced",
+        actor_id=None,
         tournament_id=tournament_id,
         details={"guild_id": payload.guild_id},
     )
@@ -259,7 +260,8 @@ async def integration_queue_discord_sync(
     status_code=202,
 )
 async def requeue_discord_task(task: dict[str, object]) -> dict[str, int]:
-    attempts = int(task.get("attempts", 0)) + 1
+    attempt_value = task.get("attempts", 0)
+    attempts = int(attempt_value) + 1 if isinstance(attempt_value, (str, int)) else 1
     if attempts > settings.delivery_max_attempts:
         return {"queued": 0}
     task["attempts"] = attempts
@@ -367,6 +369,7 @@ async def register_discord_room(
     add_audit_log(
         session,
         action=f"discord.room.{payload.status}",
+        actor_id=None,
         tournament_id=match.tournament_id,
         details={"match_id": match_id, "channel_id": payload.channel_id},
     )

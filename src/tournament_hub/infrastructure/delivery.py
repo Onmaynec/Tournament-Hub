@@ -4,7 +4,7 @@ import asyncio
 import json
 import smtplib
 from email.message import EmailMessage
-from typing import Any
+from typing import Any, Awaitable, cast
 
 import httpx
 from redis.asyncio import Redis
@@ -29,10 +29,13 @@ class NotificationQueue:
         self.name = name or settings.delivery_queue_name
 
     async def push(self, envelope: DeliveryEnvelope) -> None:
-        await self.redis.rpush(self.name, envelope.dumps())
+        await cast(Awaitable[int], self.redis.rpush(self.name, envelope.dumps()))
 
     async def pop(self, block_seconds: int = 5) -> DeliveryEnvelope | None:
-        item = await self.redis.blpop(self.name, timeout=block_seconds)
+        item = await cast(
+            Awaitable[list[Any] | None],
+            self.redis.blpop([self.name], timeout=block_seconds),
+        )
         if not item:
             return None
         _, raw = item

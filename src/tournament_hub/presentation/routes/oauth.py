@@ -179,9 +179,10 @@ async def discord_callback(
             details={"discord_id": external_id},
         )
     else:
-        user = await session.get(User, identity.user_id)
-        if user is None:
+        linked_user = await session.get(User, identity.user_id)
+        if linked_user is None:
             raise HTTPException(409, "Linked Tournament Hub user is missing")
+        user = linked_user
         identity.username = str(profile.get("username") or "")[:128] or None
 
     refresh_token = await _create_refresh_session(session, user, request)

@@ -186,7 +186,9 @@ async def create_match_room(match_id: str) -> None:
     if not isinstance(category, discord.CategoryChannel):
         raise RuntimeError("Tournament category is unavailable")
 
-    overwrites: dict[discord.Role | discord.Member, discord.PermissionOverwrite] = {
+    overwrites: dict[
+        discord.Role | discord.Member | discord.Object, discord.PermissionOverwrite
+    ] = {
         guild.default_role: discord.PermissionOverwrite(view_channel=False),
     }
     bot_member = guild.me
@@ -298,13 +300,13 @@ async def sync_roles(tournament_id: str) -> None:
         if role is None:
             continue
         desired = {int(value) for value in raw.get(key, [])}
-        for member in list(role.members):
-            if member.id not in desired:
-                await member.remove_roles(role, reason=f"Tournament Hub {key} sync")
+        for current_member in list(role.members):
+            if current_member.id not in desired:
+                await current_member.remove_roles(role, reason=f"Tournament Hub {key} sync")
         for external_id in desired:
-            member = await _member(guild, str(external_id))
-            if member is not None and role not in member.roles:
-                await member.add_roles(role, reason=f"Tournament Hub {key} sync")
+            desired_member = await _member(guild, str(external_id))
+            if desired_member is not None and role not in desired_member.roles:
+                await desired_member.add_roles(role, reason=f"Tournament Hub {key} sync")
 
 
 async def automation_loop() -> None:
@@ -396,10 +398,10 @@ async def discord_sync(interaction: discord.Interaction, tournament_id: str) -> 
 
 
 class TeamCreateModal(discord.ui.Modal, title="Создать команду"):
-    name = discord.ui.TextInput(label="Название", min_length=2, max_length=100)
-    tag = discord.ui.TextInput(label="Тег", min_length=2, max_length=12)
-    max_members = discord.ui.TextInput(label="Игроков в основе", default="5", max_length=2)
-    max_substitutes = discord.ui.TextInput(label="Запасных", default="2", max_length=2)
+    name: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Название", min_length=2, max_length=100)
+    tag: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Тег", min_length=2, max_length=12)
+    max_members: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Игроков в основе", default="5", max_length=2)
+    max_substitutes: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Запасных", default="2", max_length=2)
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         payload = discord_identity(interaction.user) | {
@@ -427,10 +429,10 @@ async def team_create(interaction: discord.Interaction) -> None:
 
 
 class TournamentCreateModal(discord.ui.Modal, title="Создать турнир"):
-    name = discord.ui.TextInput(label="Название", min_length=3, max_length=160)
-    slug = discord.ui.TextInput(label="Slug", placeholder="weekend-cup", max_length=180)
-    game = discord.ui.TextInput(label="Игра", min_length=2, max_length=80)
-    max_participants = discord.ui.TextInput(label="Максимум команд", default="16", max_length=4)
+    name: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Название", min_length=3, max_length=160)
+    slug: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Slug", placeholder="weekend-cup", max_length=180)
+    game: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Игра", min_length=2, max_length=80)
+    max_participants: discord.ui.TextInput[Any] = discord.ui.TextInput(label="Максимум команд", default="16", max_length=4)
 
     def __init__(self, tournament_format: str) -> None:
         super().__init__()
