@@ -41,6 +41,31 @@ class MatchStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class SeriesFormat(StrEnum):
+    BO1 = "bo1"
+    BO3 = "bo3"
+    BO5 = "bo5"
+
+
+class MatchMapStatus(StrEnum):
+    PENDING = "pending"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+
+
+class MapVetoAction(StrEnum):
+    BAN = "ban"
+    PICK = "pick"
+    DECIDER = "decider"
+
+
+class RescheduleStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    CANCELLED = "cancelled"
+
+
 class UserRole(StrEnum):
     OWNER = "owner"
     ORGANIZER = "organizer"
