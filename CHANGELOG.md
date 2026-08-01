@@ -2,6 +2,38 @@
 
 Все значимые изменения Tournament Hub фиксируются в этом файле.
 
+## [0.4.0] - 2026-08-01
+
+### Added
+
+- 🎮 автоматическое создание приватных Discord match-room каналов;
+- 🗂️ режимы завершения комнаты: archive, delete и keep;
+- 🎖️ синхронизация ролей участника, судьи, финалиста и чемпиона;
+- 🔄 Redis-очередь Discord automation с идемпотентным повторным запуском;
+- 🔐 Discord OAuth2 Authorization Code flow с одноразовым `state`;
+- 🍪 HttpOnly access/refresh cookies и ротация refresh-сессий;
+- 📨 notification outbox для Telegram, Discord и email;
+- ♻️ exponential backoff, ручной retry и dead-letter статус;
+- 🧙 Telegram FSM и Discord Modal/Select мастера создания команд и турниров;
+- 🗃️ миграция `0004_discord_automation`;
+- 📚 документация Discord Automation, OAuth2 и delivery worker;
+- 🧪 37 unit-тестов, включая OAuth, delivery, Discord naming и FSM.
+
+### Changed
+
+- версия API, Python-пакета и web-панели повышена до `0.4.0`;
+- worker теперь обрабатывает очередь доставки и сохраняет heartbeat;
+- генерация сетки автоматически ставит Discord room/role задачи в очередь;
+- завершение матча ставит задачу архивирования комнаты;
+- приглашения, результаты и споры создают outbox-события.
+
+### Security
+
+- Discord access token не сохраняется после получения профиля;
+- OAuth tokens не помещаются в URL или localStorage;
+- bot integrations защищены отдельным `BOT_SERVICE_TOKEN`;
+- delivery logs не содержат bot/email credentials.
+
 ## [0.3.0] - 2026-08-01
 
 ### Added
