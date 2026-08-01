@@ -7,10 +7,14 @@ from tournament_hub.domain.enums import (
     BracketStage,
     IdentityPlatform,
     InvitationStatus,
+    MapVetoAction,
+    MatchMapStatus,
     MatchStatus,
     NotificationChannel,
     RegistrationStatus,
+    RescheduleStatus,
     SeasonStatus,
+    SeriesFormat,
     TeamMemberRole,
     TournamentFormat,
     TournamentStatus,
@@ -173,6 +177,7 @@ class TournamentCreate(BaseModel):
     description: str = ""
     game: str = Field(min_length=2, max_length=80)
     format: TournamentFormat = TournamentFormat.SINGLE_ELIMINATION
+    default_series_format: SeriesFormat = SeriesFormat.BO1
     organizer_id: UUID
     season_id: UUID | None = None
     max_participants: int = Field(default=16, ge=2, le=1024)
@@ -185,6 +190,7 @@ class TournamentRead(BaseModel):
     description: str
     game: str
     format: TournamentFormat
+    default_series_format: SeriesFormat
     status: TournamentStatus
     season_id: UUID | None
     max_participants: int
@@ -223,16 +229,144 @@ class MatchRead(BaseModel):
     number: int
     round_number: int
     bracket_stage: BracketStage
+    series_format: SeriesFormat
     participant_a_id: UUID | None
     participant_b_id: UUID | None
     winner_id: UUID | None
     score_a: int | None
     score_b: int | None
     status: MatchStatus
+    scheduled_at: datetime | None
+    check_in_opens_at: datetime | None
+    check_in_deadline: datetime | None
+    participant_a_checked_in: bool
+    participant_b_checked_in: bool
+    technical_reason: str | None
     next_match_number: int | None
     next_slot: str | None
     loser_next_match_number: int | None
     loser_next_slot: str | None
+
+    model_config = {"from_attributes": True}
+
+
+class MapPoolUpdate(BaseModel):
+    default_series_format: SeriesFormat
+    maps: list[str] = Field(min_length=1, max_length=32)
+
+
+class MapPoolEntryRead(BaseModel):
+    id: UUID
+    tournament_id: UUID
+    map_name: str
+    sort_order: int
+    enabled: bool
+
+    model_config = {"from_attributes": True}
+
+
+class MatchScheduleUpdate(BaseModel):
+    scheduled_at: datetime
+    series_format: SeriesFormat
+    check_in_window_minutes: int = Field(default=30, ge=5, le=180)
+    check_in_grace_minutes: int = Field(default=10, ge=0, le=60)
+
+
+class MatchCheckInCreate(BaseModel):
+    team_id: UUID
+
+
+class MatchMapRead(BaseModel):
+    id: UUID
+    match_id: UUID
+    map_number: int
+    map_name: str
+    picked_by_team_id: UUID | None
+    winner_id: UUID | None
+    score_a: int | None
+    score_b: int | None
+    status: MatchMapStatus
+
+    model_config = {"from_attributes": True}
+
+
+class MatchVetoActionCreate(BaseModel):
+    team_id: UUID | None = None
+    map_name: str = Field(min_length=1, max_length=80)
+
+
+class MatchVetoRead(BaseModel):
+    id: UUID
+    match_id: UUID
+    sequence: int
+    team_id: UUID | None
+    action: MapVetoAction
+    map_name: str
+
+    model_config = {"from_attributes": True}
+
+
+class MapResultCreate(BaseModel):
+    score_a: int = Field(ge=0, le=99)
+    score_b: int = Field(ge=0, le=99)
+
+    @model_validator(mode="after")
+    def prevent_draw(self) -> "MapResultCreate":
+        if self.score_a == self.score_b:
+            raise ValueError("A map result cannot be a draw")
+        return self
+
+
+class RescheduleCreate(BaseModel):
+    requested_by_team_id: UUID
+    proposed_at: datetime
+    reason: str = Field(min_length=5, max_length=2000)
+
+
+class RescheduleResolve(BaseModel):
+    approve: bool
+    resolution_note: str = Field(default="", max_length=2000)
+    check_in_window_minutes: int = Field(default=30, ge=5, le=180)
+    check_in_grace_minutes: int = Field(default=10, ge=0, le=60)
+
+
+class RescheduleRead(BaseModel):
+    id: UUID
+    match_id: UUID
+    requested_by_team_id: UUID
+    proposed_at: datetime
+    reason: str
+    status: RescheduleStatus
+    resolved_by_id: UUID | None
+    resolution_note: str | None
+    resolved_at: datetime | None
+
+    model_config = {"from_attributes": True}
+
+
+class TechnicalResultCreate(BaseModel):
+    winner_id: UUID
+    score_a: int = Field(ge=0, le=99)
+    score_b: int = Field(ge=0, le=99)
+    reason: str = Field(min_length=5, max_length=2000)
+
+
+class SubstitutionCreate(BaseModel):
+    team_id: UUID
+    outgoing_user_id: UUID
+    incoming_user_id: UUID
+    reason: str = Field(min_length=5, max_length=2000)
+
+
+class SubstitutionRead(BaseModel):
+    id: UUID
+    match_id: UUID
+    team_id: UUID
+    outgoing_user_id: UUID
+    incoming_user_id: UUID
+    approved_by_id: UUID
+    reason: str
+    created_at: datetime
 
     model_config = {"from_attributes": True}
 
