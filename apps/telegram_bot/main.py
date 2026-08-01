@@ -1,11 +1,12 @@
 import asyncio
 import logging
+from uuid import UUID
 
 import httpx
 from aiogram import Bot, Dispatcher, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.filters import Command, CommandStart
+from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import KeyboardButton, Message, ReplyKeyboardMarkup
 
 from tournament_hub.infrastructure.config import get_settings
@@ -22,6 +23,13 @@ menu = ReplyKeyboardMarkup(
 )
 
 
+async def api_get(path: str) -> object:
+    async with httpx.AsyncClient(timeout=10) as client:
+        response = await client.get(f"{settings.api_base_url}{path}")
+        response.raise_for_status()
+        return response.json()
+
+
 @router.message(CommandStart())
 async def start(message: Message) -> None:
     await message.answer(
@@ -35,10 +43,11 @@ async def start(message: Message) -> None:
 @router.message(lambda message: message.text == "❓ Помощь")
 async def help_command(message: Message) -> None:
     await message.answer(
-        "📚 <b>Команды</b>\n"
+        "📚 <b>Команды Tournament Hub v0.2</b>\n"
         "/tournaments — список турниров\n"
-        "/matches — мои матчи\n"
-        "/rating — таблица рейтинга\n"
+        "/bracket &lt;ID&gt; — турнирная сетка\n"
+        "/standings &lt;ID&gt; — таблица Round Robin\n"
+        "/rating — глобальный рейтинг\n"
         "/profile — профиль"
     )
 
@@ -46,31 +55,85 @@ async def help_command(message: Message) -> None:
 @router.message(Command("tournaments"))
 @router.message(lambda message: message.text == "🏆 Турниры")
 async def tournaments(message: Message) -> None:
-    async with httpx.AsyncClient(timeout=10) as client:
-        response = await client.get(f"{settings.api_base_url}/tournaments")
-        response.raise_for_status()
-        items = response.json()
-    if not items:
+    items = await api_get("/tournaments")
+    if not isinstance(items, list) or not items:
         await message.answer("🕊️ Пока нет доступных турниров.")
         return
     text = ["🏆 <b>Турниры</b>"]
-    text.extend(f"• {item['name']} — {item['status']}" for item in items[:10])
+    text.extend(
+        f"• <b>{item['name']}</b> — {item['format']} / {item['status']}\n"
+        f"  <code>{item['id']}</code>"
+        for item in items[:10]
+    )
     await message.answer("\n".join(text))
+
+
+@router.message(Command("bracket"))
+async def bracket(message: Message, command: CommandObject) -> None:
+    tournament_id = parse_uuid(command.args)
+    if tournament_id is None:
+        await message.answer("Использование: <code>/bracket ID_ТУРНИРА</code>")
+        return
+    matches = await api_get(f"/tournaments/{tournament_id}/bracket")
+    if not isinstance(matches, list) or not matches:
+        await message.answer("🧩 Сетка ещё не создана.")
+        return
+    lines = ["🧩 <b>Турнирная сетка</b>"]
+    for item in matches[:25]:
+        lines.append(
+            f"#{item['number']} · {item['bracket_stage']} R{item['round_number']}\n"
+            f"<code>{short_id(item['participant_a_id'])}</code> "
+            f"{item['score_a'] if item['score_a'] is not None else '—'} : "
+            f"{item['score_b'] if item['score_b'] is not None else '—'} "
+            f"<code>{short_id(item['participant_b_id'])}</code>"
+        )
+    await message.answer("\n".join(lines))
+
+
+@router.message(Command("standings"))
+async def standings(message: Message, command: CommandObject) -> None:
+    tournament_id = parse_uuid(command.args)
+    if tournament_id is None:
+        await message.answer("Использование: <code>/standings ID_ТУРНИРА</code>")
+        return
+    items = await api_get(f"/tournaments/{tournament_id}/standings")
+    if not isinstance(items, list) or not items:
+        await message.answer("📊 Таблица пока пуста.")
+        return
+    lines = ["📊 <b>Турнирная таблица</b>"]
+    lines.extend(
+        f"{item['position']}. <b>{item['name']}</b> — {item['points']} очк. "
+        f"({item['wins']}-{item['draws']}-{item['losses']})"
+        for item in items[:20]
+    )
+    await message.answer("\n".join(lines))
 
 
 @router.message(Command("rating"))
 @router.message(lambda message: message.text == "📈 Рейтинг")
 async def rating(message: Message) -> None:
-    async with httpx.AsyncClient(timeout=10) as client:
-        response = await client.get(f"{settings.api_base_url}/leaderboard")
-        response.raise_for_status()
-        items = response.json()
+    items = await api_get("/leaderboard")
+    if not isinstance(items, list):
+        items = []
     text = ["📈 <b>Топ команд</b>"]
     text.extend(
-        f"{index}. {item['name']} — {item['rating']}"
-        for index, item in enumerate(items, 1)
+        f"{item['position']}. {item['name']} — {item['rating']}"
+        for item in items[:20]
     )
     await message.answer("\n".join(text) if items else "Рейтинг пока пуст.")
+
+
+def parse_uuid(value: str | None) -> UUID | None:
+    if not value:
+        return None
+    try:
+        return UUID(value.strip())
+    except ValueError:
+        return None
+
+
+def short_id(value: str | None) -> str:
+    return f"{value[:8]}…" if value else "ожидается"
 
 
 async def main() -> None:

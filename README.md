@@ -2,91 +2,181 @@
 
 # 🏆 Tournament Hub
 
-### Кроссплатформенная система управления игровыми турнирами
+### Единая платформа для проведения турниров в Telegram, Discord и Web
 
+[![Version](https://img.shields.io/badge/version-0.2.0-8b5cf6)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-22c55e.svg)](LICENSE)
 
-**Telegram + Discord + REST API + WebSocket + Web-панель в одной системе.**
+**REST API · WebSocket · Telegram · Discord · React · PostgreSQL · Redis**
+
+> 🚫 Без нейросетей, машинного обучения и внешних AI-сервисов.
 
 </div>
 
 ---
 
-## ✨ Что умеет проект
+## 🌟 Что нового в v0.2
 
-- 🏟️ создавать турниры и управлять их жизненным циклом;
-- 👥 регистрировать команды и отдельных игроков;
-- ✅ проводить check-in и ручное одобрение заявок;
-- 🧩 генерировать сетку **Single Elimination** с корректной обработкой `BYE`;
-- ⚔️ принимать и подтверждать результаты матчей;
-- ⚖️ открывать споры при конфликте результатов;
-- 📈 рассчитывать рейтинг ELO;
-- 🤖 работать одновременно через Telegram и Discord;
-- 🔌 предоставлять REST API и WebSocket-события;
-- 🐳 запускаться одной командой через Docker Compose;
-- 🧪 проверяться unit-тестами; CI подготовлен для расширения integration-покрытия.
+- 🥇 полноценная генерация **Double Elimination**;
+- 🔻 верхняя и нижняя сетка, гранд-финал и условный reset-финал;
+- 🔄 автоматическое продвижение победителя и проигравшего;
+- 🕊️ безопасная обработка `BYE`, включая нижнюю сетку;
+- 🔁 расписание **Round Robin** методом вращения;
+- 📊 standings с очками и тай-брейками;
+- 🤝 ничьи для Round Robin и ELO с результатом `0.5`;
+- 🗓️ сезоны и сезонный рейтинг;
+- 📦 экспорт турнира в `CSV`, `JSON` и `XLSX`;
+- 🧩 визуальная сетка с масштабированием;
+- 🌐 публичная страница `/tournaments/{slug}`;
+- 🤖 новые команды Telegram и Discord;
+- 🧪 16 unit-тестов для алгоритмов, рейтинга и экспорта.
 
-> Проект принципиально не использует AI, машинное обучение или внешние нейросетевые сервисы.
+Полный список изменений: [CHANGELOG.md](CHANGELOG.md).
 
-## 🖼️ Предпросмотр
+## ✨ Основные возможности
 
-| Панель организатора | Турнирная сетка | Управление матчем |
+### 🏟️ Турниры
+
+- создание турниров и строгий жизненный цикл;
+- ручное одобрение и отклонение заявок;
+- check-in участников;
+- случайный воспроизводимый посев;
+- лимит участников;
+- публичный slug без раскрытия внутреннего UUID.
+
+### 🧩 Форматы
+
+| Формат | Статус | Возможности |
+|---|---:|---|
+| Single Elimination | ✅ | BYE, автоматический переход победителя |
+| Double Elimination | ✅ | Winners/Losers, Grand Final, Reset Final |
+| Round Robin | ✅ | расписание, ничьи, standings, тай-брейки |
+
+### ⚔️ Матчи
+
+- двусторонняя отправка результата;
+- автоматическое подтверждение одинаковых результатов;
+- спор при конфликте;
+- защита от повторной отправки;
+- продвижение победителя и проигравшего;
+- технические победы и отменённые пустые узлы;
+- WebSocket-события об изменениях.
+
+### 📈 Рейтинг и сезоны
+
+- ELO для команд;
+- сохранение истории каждого изменения;
+- привязка турнира к сезону;
+- сезонная таблица по сумме изменений рейтинга;
+- глобальный leaderboard.
+
+### 📦 Экспорт
+
+```text
+GET /api/v1/tournaments/{id}/export?format=csv
+GET /api/v1/tournaments/{id}/export?format=json
+GET /api/v1/tournaments/{id}/export?format=xlsx
+```
+
+Экспорт содержит метаданные турнира, регистрации, матчи, счёт, победителей и статусы.
+
+## 🖼️ Интерфейс
+
+| Панель организатора | Double Elimination | Standings |
 |---|---|---|
-| ![Dashboard placeholder](https://placehold.co/640x360/0b1020/7c3aed?text=Tournament+Dashboard) | ![Bracket placeholder](https://placehold.co/640x360/0b1020/22c55e?text=Interactive+Bracket) | ![Match placeholder](https://placehold.co/640x360/0b1020/f97316?text=Match+Control) |
+| ![Dashboard](https://placehold.co/640x360/0b1020/a78bfa?text=Tournament+Hub+Dashboard) | ![Double Elimination](https://placehold.co/640x360/0b1020/22c55e?text=Double+Elimination) | ![Standings](https://placehold.co/640x360/0b1020/38bdf8?text=Round+Robin+Standings) |
+
+Веб-панель включает:
+
+- тёмную киберспортивную тему;
+- карточки турниров;
+- переключение «Сетка / Таблица»;
+- масштабирование bracket board;
+- быстрый CSV-экспорт;
+- переход на публичную страницу;
+- адаптивную мобильную версию;
+- skeleton и empty states.
 
 ## 🧱 Архитектура
 
 ```mermaid
 flowchart LR
-    TG[Telegram Bot] --> API[FastAPI REST API]
+    TG[Telegram Bot] --> API[FastAPI /api/v1]
     DC[Discord Bot] --> API
-    WEB[React Web Panel] --> API
+    WEB[React Organizer Panel] --> API
+    PUBLIC[Public Tournament Page] --> API
     WEB <--> WS[WebSocket Gateway]
-    API --> DB[(PostgreSQL)]
+
+    API --> APP[Application Services]
+    APP --> FORMATS[Bracket Strategies]
+    FORMATS --> SE[Single Elimination]
+    FORMATS --> DE[Double Elimination]
+    FORMATS --> RR[Round Robin]
+
+    APP --> DB[(PostgreSQL)]
     API --> REDIS[(Redis)]
     WORKER[Background Worker] --> DB
     WORKER --> REDIS
-    API --> WORKER
 ```
 
-Код разделён на слои:
+Слои проекта:
 
-- `domain` — сущности, перечисления и бизнес-правила;
-- `application` — сервисы турниров, сеток, матчей и рейтинга;
-- `infrastructure` — SQLAlchemy, Redis, JWT и внешние интеграции;
-- `presentation` — REST API, Telegram и Discord.
+- `domain` — перечисления, узлы сетки и чистые алгоритмы;
+- `application` — генерация, progression, standings, ELO и экспорт;
+- `infrastructure` — SQLAlchemy, PostgreSQL, Redis, JWT;
+- `presentation` — REST API, WebSocket и схемы;
+- `apps` — точки входа API, ботов, worker и frontend.
 
-Подробности: [docs/architecture.md](docs/architecture.md).
+Подробнее: [docs/architecture.md](docs/architecture.md).
 
-## 📁 Структура
+## 📁 Структура каталогов
 
 ```text
 Tournament-Hub/
 ├── apps/
-│   ├── api/              # FastAPI entrypoint
-│   ├── telegram_bot/     # aiogram 3
-│   ├── discord_bot/      # discord.py 2
-│   ├── worker/           # фоновые задачи
-│   └── frontend/         # React + TypeScript + Vite
+│   ├── api/                    # FastAPI entrypoint
+│   ├── telegram_bot/           # aiogram 3
+│   ├── discord_bot/            # discord.py 2
+│   ├── worker/                 # фоновые задачи
+│   └── frontend/               # React + TypeScript + Vite
 ├── src/tournament_hub/
-│   ├── application/      # use cases и сервисы
-│   ├── domain/           # модели предметной области
-│   ├── infrastructure/   # БД, настройки, безопасность
-│   └── presentation/     # API routers и WebSocket
-├── migrations/           # Alembic
-├── tests/                # pytest
-├── docs/                 # подробная документация
-├── nginx/                # reverse proxy
-└── docker-compose.yml
+│   ├── application/
+│   │   ├── brackets.py         # Strategy facade
+│   │   ├── matches.py          # progression и BYE settlement
+│   │   ├── standings.py        # таблица Round Robin
+│   │   ├── rating.py           # ELO
+│   │   └── exports.py          # CSV / JSON / XLSX
+│   ├── domain/
+│   │   ├── brackets.py         # чистые генераторы сеток
+│   │   ├── enums.py
+│   │   └── exceptions.py
+│   ├── infrastructure/
+│   │   ├── models.py           # SQLAlchemy-модели
+│   │   ├── database.py
+│   │   ├── security.py
+│   │   └── config.py
+│   └── presentation/
+│       ├── routes/
+│       │   ├── tournaments.py
+│       │   ├── matches.py
+│       │   ├── seasons.py
+│       │   └── exports.py
+│       └── api.py
+├── migrations/                 # Alembic 0001 + 0002
+├── tests/                      # 16 unit-тестов
+├── docs/                       # русская документация
+├── nginx/
+├── docker-compose.yml
+└── pyproject.toml
 ```
 
-## 🚀 Быстрый запуск
+## 🚀 Быстрый запуск через Docker
 
-### 1. Подготовка
+### 1. Клонирование
 
 ```bash
 git clone https://github.com/Onmaynec/Tournament-Hub.git
@@ -94,33 +184,44 @@ cd Tournament-Hub
 cp .env.example .env
 ```
 
-Добавьте токены ботов в `.env`, если собираетесь запускать профиль `bots`.
+### 2. Настройка секретов
 
-### 2. Запуск API и панели
+Измените минимум:
+
+```dotenv
+APP_SECRET_KEY=replace-with-a-long-random-secret
+TELEGRAM_BOT_TOKEN=
+DISCORD_BOT_TOKEN=
+```
+
+### 3. Запуск API, PostgreSQL, Redis и панели
 
 ```bash
 docker compose up --build
 ```
 
-После запуска:
-
-- 🌐 Web: `http://localhost`
-- 📚 Swagger: `http://localhost/api/docs`
-- ❤️ Health: `http://localhost/health`
-- 📊 Metrics: `http://localhost/metrics`
-
-### 3. Запуск ботов
+### 4. Запуск Telegram и Discord
 
 ```bash
 docker compose --profile bots up --build
 ```
 
+После запуска доступны:
+
+- 🌐 панель: `http://localhost`;
+- 📚 Swagger: `http://localhost/api/docs`;
+- 🧾 OpenAPI: `http://localhost/api/openapi.json`;
+- ❤️ health: `http://localhost/health`;
+- ✅ readiness: `http://localhost/ready`;
+- 📊 metrics: `http://localhost/metrics`.
+
 ## 🧑‍💻 Локальная разработка
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate          # Linux/macOS
-# .venv\Scripts\activate          # Windows
+source .venv/bin/activate          # Linux / macOS
+# .venv\Scripts\activate         # Windows PowerShell
+
 pip install -e ".[dev]"
 cp .env.example .env
 alembic upgrade head
@@ -128,103 +229,192 @@ python scripts/seed.py
 uvicorn apps.api.main:app --reload
 ```
 
-## 🔑 Переменные окружения
-
-| Переменная | Назначение |
-|---|---|
-| `DATABASE_URL` | Async SQLAlchemy URL PostgreSQL |
-| `REDIS_URL` | Redis для кэша, кодов и событий |
-| `APP_SECRET_KEY` | подпись JWT и служебных токенов |
-| `TELEGRAM_BOT_TOKEN` | токен BotFather |
-| `DISCORD_BOT_TOKEN` | Discord bot token |
-| `DISCORD_CLIENT_ID` | OAuth2 client ID |
-| `DISCORD_CLIENT_SECRET` | OAuth2 client secret |
-| `CORS_ORIGINS` | разрешённые frontend origins |
-
-Полный шаблон находится в [.env.example](.env.example).
-
-## 🤖 Команды Telegram
-
-| Команда | Описание |
-|---|---|
-| `/start` | приветствие и главное меню |
-| `/help` | справка |
-| `/tournaments` | список турниров |
-| `/rating` | рейтинг команд |
-
-> Команды создания турниров, управления матчами и профилем входят в следующий этап MVP.
-
-## 🎮 Discord slash-команды
-
-- `/tournament_list`
-- `/rating`
-
-> Расширенный набор slash-команд описан в roadmap и будет добавляться поверх общего REST API.
-
-Подробный справочник: [docs/bot-commands.md](docs/bot-commands.md).
-
-## 🔌 Основные API endpoints
-
-```text
-POST   /api/v1/users
-POST   /api/v1/auth/dev-token
-GET    /api/v1/tournaments
-POST   /api/v1/tournaments
-POST   /api/v1/tournaments/{id}/open-registration
-POST   /api/v1/tournaments/{id}/registrations
-POST   /api/v1/tournaments/{id}/generate-bracket
-GET    /api/v1/tournaments/{id}/bracket
-POST   /api/v1/matches/{id}/results
-POST   /api/v1/matches/{id}/disputes
-GET    /api/v1/leaderboard
-WS     /api/v1/ws/tournaments/{id}
-```
-
-## 🧪 Проверки
+Frontend:
 
 ```bash
-ruff check .
-mypy src apps
-pytest --cov=tournament_hub
+cd apps/frontend
+npm install
+npm run dev
 ```
 
 ## 🗃️ Миграции
 
 ```bash
-alembic revision --autogenerate -m "describe change"
 alembic upgrade head
+alembic current
 alembic downgrade -1
 ```
 
+Миграция `0002_competition_formats` добавляет:
+
+- `seasons`;
+- `rating_history`;
+- `tournaments.season_id`;
+- `matches.bracket_stage`;
+- переход проигравшего в следующую нижнюю сетку.
+
+Подробнее: [docs/database.md](docs/database.md).
+
+## 🔌 Основные API endpoints
+
+### Турниры
+
+```text
+GET    /api/v1/tournaments
+POST   /api/v1/tournaments
+POST   /api/v1/tournaments/{id}/open-registration
+POST   /api/v1/tournaments/{id}/close-registration
+POST   /api/v1/tournaments/{id}/generate-bracket
+GET    /api/v1/tournaments/{id}/bracket
+GET    /api/v1/tournaments/{id}/standings
+GET    /api/v1/tournaments/{id}/export?format=csv|json|xlsx
+GET    /api/v1/public/tournaments/{slug}
+```
+
+### Матчи
+
+```text
+POST   /api/v1/matches/{id}/results
+POST   /api/v1/matches/{id}/disputes
+GET    /api/v1/leaderboard
+```
+
+### Сезоны
+
+```text
+GET    /api/v1/seasons
+POST   /api/v1/seasons
+POST   /api/v1/seasons/{id}/start
+POST   /api/v1/seasons/{id}/complete
+GET    /api/v1/seasons/{id}/leaderboard
+GET    /api/v1/seasons/{id}/tournaments
+```
+
+### Система
+
+```text
+POST   /api/v1/users
+POST   /api/v1/auth/dev-token
+WS     /api/v1/ws/tournaments/{id}
+GET    /health
+GET    /ready
+GET    /metrics
+```
+
+## 🤖 Telegram-команды
+
+| Команда | Назначение |
+|---|---|
+| `/start` | главное меню |
+| `/help` | справочник |
+| `/tournaments` | турниры и их UUID |
+| `/bracket <ID>` | сетка турнира |
+| `/standings <ID>` | standings Round Robin |
+| `/rating` | глобальный рейтинг |
+
+## 🎮 Discord slash-команды
+
+| Команда | Назначение |
+|---|---|
+| `/tournament_list` | список турниров |
+| `/tournament_bracket tournament_id:` | сетка турнира |
+| `/tournament_standings tournament_id:` | таблица турнира |
+| `/rating` | глобальный рейтинг |
+
+Подробности: [docs/bot-commands.md](docs/bot-commands.md).
+
+## 🔑 Переменные окружения
+
+| Переменная | Назначение |
+|---|---|
+| `APP_ENV` | `development`, `test` или `production` |
+| `APP_SECRET_KEY` | подпись JWT |
+| `DATABASE_URL` | async SQLAlchemy URL PostgreSQL |
+| `REDIS_URL` | Redis для очередей и событий |
+| `API_BASE_URL` | адрес API для ботов |
+| `PUBLIC_BASE_URL` | публичный URL платформы |
+| `TELEGRAM_BOT_TOKEN` | BotFather token |
+| `DISCORD_BOT_TOKEN` | Discord bot token |
+| `DISCORD_CLIENT_ID` | OAuth2 client ID |
+| `DISCORD_CLIENT_SECRET` | OAuth2 client secret |
+| `CORS_ORIGINS` | разрешённые frontend origins |
+| `LOG_LEVEL` | уровень логирования |
+
+Шаблон: [.env.example](.env.example).
+
+## 🧪 Проверки
+
+```bash
+python -m compileall -q src apps tests scripts migrations
+ruff check .
+mypy src apps
+pytest --cov=tournament_hub
+
+cd apps/frontend
+npm install
+npm run build
+```
+
+Текущее unit-покрытие включает:
+
+- Single Elimination;
+- Double Elimination для 4 и 8 команд;
+- BYE для нечётного количества;
+- Round Robin для пяти участников;
+- standings и тай-брейки;
+- ELO, включая ничью;
+- CSV, JSON и XLSX;
+- состояния турнира.
+
 ## 🛡️ Безопасность
 
-- секреты находятся только в переменных окружения;
-- JWT access tokens и role claims;
-- RBAC на уровне API;
-- Redis подключён для TTL-кодов, событий и фоновых задач;
-- модель неизменяемого audit log подготовлена для подключения к критичным операциям;
-- входные данные валидируются Pydantic;
-- Docker-контейнер работает не от root.
+- секреты не хранятся в исходниках;
+- JWT и RBAC для защищённых действий;
+- Pydantic-валидация входных данных;
+- ORM вместо ручной конкатенации SQL;
+- ограничение повторной отправки результата;
+- audit-модель для критичных действий;
+- контейнер backend запускается не от root;
+- публичный URL использует slug, а не UUID.
 
 Подробнее: [SECURITY.md](SECURITY.md).
 
 ## 🗺️ Roadmap
 
-- [x] FastAPI + PostgreSQL + Redis
-- [x] Single Elimination + BYE
-- [x] результат матча и ELO
-- [x] Telegram/Discord MVP
-- [x] Docker + CI
-- [ ] Double Elimination
-- [ ] Round Robin standings
-- [ ] полноценный OAuth2 linking flow
-- [ ] интерактивная визуальная сетка
-- [ ] экспорт CSV/JSON/XLSX
-- [ ] сезоны и расширенная статистика
+### Готово
 
-## 🤝 Участие в разработке
+- [x] FastAPI + PostgreSQL + Redis;
+- [x] Telegram и Discord MVP;
+- [x] Single Elimination + BYE;
+- [x] Double Elimination + Reset Final;
+- [x] Round Robin + standings;
+- [x] ELO и rating history;
+- [x] сезоны;
+- [x] визуальная сетка;
+- [x] публичная страница;
+- [x] CSV / JSON / XLSX;
+- [x] Docker + CI.
 
-Смотрите [CONTRIBUTING.md](CONTRIBUTING.md). Сообщения об уязвимостях принимаются по правилам из [SECURITY.md](SECURITY.md).
+### Следующая версия
+
+- [ ] безопасная привязка Telegram ↔ Discord через Redis-код;
+- [ ] Discord OAuth2;
+- [ ] автоматическое создание Discord match rooms;
+- [ ] полноценный мастер создания турнира в ботах;
+- [ ] расширенные споры и судейские решения;
+- [ ] integration и E2E тесты;
+- [ ] уведомления и scheduler.
+
+## 📚 Документация
+
+- [Архитектура](docs/architecture.md)
+- [База данных](docs/database.md)
+- [Алгоритмы сеток](docs/bracket-algorithms.md)
+- [Сезоны и экспорт](docs/seasons-and-exports.md)
+- [Команды ботов](docs/bot-commands.md)
+- [Развёртывание](docs/deployment.md)
+- [Вклад в проект](CONTRIBUTING.md)
+- [Безопасность](SECURITY.md)
 
 ## 📄 Лицензия
 

@@ -4,10 +4,21 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tournament_hub.application.matches import (
+    progress_completed_match,
+    settle_automatic_progression,
+)
 from tournament_hub.application.rating import RatingService
-from tournament_hub.domain.enums import MatchStatus
+from tournament_hub.domain.enums import MatchStatus, TournamentFormat
 from tournament_hub.infrastructure.database import get_session
-from tournament_hub.infrastructure.models import Dispute, Match, MatchResultSubmission, Team
+from tournament_hub.infrastructure.models import (
+    Dispute,
+    Match,
+    MatchResultSubmission,
+    RatingHistory,
+    Team,
+    Tournament,
+)
 from tournament_hub.presentation.dependencies import current_claims
 from tournament_hub.presentation.realtime import hub
 from tournament_hub.presentation.schemas import DisputeCreate, MatchRead, ResultCreate
@@ -27,13 +38,27 @@ async def submit_result(
         raise HTTPException(404, "Match not found")
     if payload.submitted_by_team_id not in {match.participant_a_id, match.participant_b_id}:
         raise HTTPException(403, "Not a match participant")
-    if match.status in {MatchStatus.COMPLETED, MatchStatus.TECHNICAL_WIN}:
+    if match.status in {
+        MatchStatus.COMPLETED,
+        MatchStatus.TECHNICAL_WIN,
+        MatchStatus.CANCELLED,
+    }:
         raise HTTPException(409, "Match is already completed")
+    if await session.scalar(
+        select(MatchResultSubmission.id).where(
+            MatchResultSubmission.match_id == match_id,
+            MatchResultSubmission.submitted_by_team_id == payload.submitted_by_team_id,
+        )
+    ):
+        raise HTTPException(409, "Result has already been submitted by this team")
+
     session.add(MatchResultSubmission(match_id=match_id, **payload.model_dump()))
     await session.flush()
     submissions = list(
         await session.scalars(
-            select(MatchResultSubmission).where(MatchResultSubmission.match_id == match_id)
+            select(MatchResultSubmission)
+            .where(MatchResultSubmission.match_id == match_id)
+            .order_by(MatchResultSubmission.created_at)
         )
     )
     match.status = MatchStatus.RESULT_SUBMITTED
@@ -41,35 +66,77 @@ async def submit_result(
         first, second = submissions
         if (first.score_a, first.score_b) != (second.score_a, second.score_b):
             match.status = MatchStatus.DISPUTED
-        elif first.score_a == first.score_b:
-            raise HTTPException(422, "Draw is not allowed")
         else:
+            tournament = await session.get(Tournament, match.tournament_id)
+            if tournament is None:
+                raise HTTPException(404, "Tournament not found")
+            is_draw = first.score_a == first.score_b
+            if is_draw and tournament.format != TournamentFormat.ROUND_ROBIN:
+                raise HTTPException(422, "Draw is allowed only for Round Robin")
+
             match.score_a, match.score_b = first.score_a, first.score_b
-            match.winner_id = (
-                match.participant_a_id if first.score_a > first.score_b else match.participant_b_id
-            )
-            match.status = MatchStatus.COMPLETED
-            if match.next_match_number and match.winner_id:
-                target = await session.scalar(
-                    select(Match).where(
-                        Match.tournament_id == match.tournament_id,
-                        Match.number == match.next_match_number,
-                    )
+            match.winner_id = None
+            if not is_draw:
+                match.winner_id = (
+                    match.participant_a_id
+                    if first.score_a > first.score_b
+                    else match.participant_b_id
                 )
-                if target is not None:
-                    setattr(target, f"participant_{match.next_slot}_id", match.winner_id)
-                    if target.participant_a_id and target.participant_b_id:
-                        target.status = MatchStatus.READY
-            team_a = await session.get(Team, match.participant_a_id)
-            team_b = await session.get(Team, match.participant_b_id)
-            if team_a and team_b:
-                score = 1.0 if match.winner_id == team_a.id else 0.0
-                change = RatingService().calculate(team_a.rating, team_b.rating, score)
-                team_a.rating, team_b.rating = change.new_a, change.new_b
+            match.status = MatchStatus.COMPLETED
+            await progress_completed_match(session, match)
+            await settle_automatic_progression(session, match.tournament_id)
+            await _update_rating(session, tournament, match, is_draw=is_draw)
+
     await session.commit()
     await session.refresh(match)
-    await hub.publish(match.tournament_id, "match.updated", {"id": str(match.id)})
+    await hub.publish(
+        match.tournament_id,
+        "match.updated",
+        {"id": str(match.id), "status": match.status},
+    )
     return match
+
+
+async def _update_rating(
+    session: AsyncSession,
+    tournament: Tournament,
+    match: Match,
+    *,
+    is_draw: bool,
+) -> None:
+    if match.participant_a_id is None or match.participant_b_id is None:
+        return
+    team_a = await session.get(Team, match.participant_a_id)
+    team_b = await session.get(Team, match.participant_b_id)
+    if team_a is None or team_b is None:
+        return
+    score = 0.5 if is_draw else (1.0 if match.winner_id == team_a.id else 0.0)
+    change = RatingService().calculate(team_a.rating, team_b.rating, score)
+    team_a.rating, team_b.rating = change.new_a, change.new_b
+    session.add_all(
+        [
+            RatingHistory(
+                team_id=team_a.id,
+                opponent_id=team_b.id,
+                tournament_id=tournament.id,
+                match_id=match.id,
+                season_id=tournament.season_id,
+                old_rating=change.old_a,
+                new_rating=change.new_a,
+                delta=change.new_a - change.old_a,
+            ),
+            RatingHistory(
+                team_id=team_b.id,
+                opponent_id=team_a.id,
+                tournament_id=tournament.id,
+                match_id=match.id,
+                season_id=tournament.season_id,
+                old_rating=change.old_b,
+                new_rating=change.new_b,
+                delta=change.new_b - change.old_b,
+            ),
+        ]
+    )
 
 
 @router.post("/matches/{match_id}/disputes", status_code=201)
@@ -88,10 +155,14 @@ async def open_dispute(
     session.add(dispute)
     match.status = MatchStatus.DISPUTED
     await session.commit()
+    await hub.publish(match.tournament_id, "dispute.opened", {"id": str(dispute.id)})
     return {"id": str(dispute.id), "status": dispute.status}
 
 
 @router.get("/leaderboard")
 async def leaderboard(session: AsyncSession = Depends(get_session)) -> list[dict[str, object]]:
     teams = await session.scalars(select(Team).order_by(Team.rating.desc()).limit(100))
-    return [{"id": str(team.id), "name": team.name, "rating": team.rating} for team in teams]
+    return [
+        {"position": index, "id": str(team.id), "name": team.name, "rating": team.rating}
+        for index, team in enumerate(teams, start=1)
+    ]

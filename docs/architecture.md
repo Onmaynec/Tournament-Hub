@@ -1,35 +1,84 @@
-# 🧱 Архитектура Tournament Hub
+# 🏗️ Архитектура Tournament Hub v0.2
 
 ## Цели
 
-Система объединяет Telegram, Discord и веб-панель вокруг одного API и одной базы данных. Любое действие проходит через application service, поэтому поведение одинаково на всех платформах.
+- одна бизнес-логика для API, Telegram, Discord и Web;
+- расширяемые турнирные форматы;
+- отсутствие алгоритмов в обработчиках ботов;
+- асинхронный I/O;
+- воспроизводимость сеток;
+- безопасное повторное выполнение progression.
+
+## Компоненты
 
 ```mermaid
-sequenceDiagram
-    participant U as Пользователь
-    participant B as Telegram/Discord
-    participant A as FastAPI
-    participant D as PostgreSQL
-    participant R as Redis
-    participant W as Worker
+flowchart TB
+    subgraph Clients
+        Telegram
+        Discord
+        Organizer[Organizer Web]
+        Public[Public Web]
+    end
 
-    U->>B: Отправляет результат
-    B->>A: POST /matches/{id}/results
-    A->>D: Сохраняет submission
-    A->>A: Сверяет результаты
-    A->>D: Завершает матч и обновляет ELO
-    A->>R: Публикует событие
-    R->>W: Очередь уведомлений
-    W-->>B: Уведомление участникам
+    Clients --> FastAPI
+    FastAPI --> Routes[Presentation Routers]
+    Routes --> Services[Application Services]
+    Services --> Domain[Domain Algorithms]
+    Services --> SQLAlchemy
+    SQLAlchemy --> PostgreSQL
+    FastAPI --> Redis
+    FastAPI --> WebSocket
 ```
 
-## Слои
+## Domain
 
-- **Domain**: перечисления, исключения и чистые алгоритмы сеток.
-- **Application**: ELO, переходы состояний и orchestration.
-- **Infrastructure**: SQLAlchemy, Redis, JWT, конфигурация.
-- **Presentation**: FastAPI, aiogram, discord.py и React.
+Содержит чистые структуры и генераторы:
 
-## Масштабирование
+- `SeedingService`;
+- `SingleEliminationGenerator`;
+- `DoubleEliminationGenerator`;
+- `round_robin_pairs`;
+- `BracketMatch`.
 
-API остаётся stateless. WebSocket-публикацию в production следует вынести в Redis Pub/Sub, а worker масштабировать горизонтально с идемпотентными задачами.
+Domain не зависит от FastAPI и SQLAlchemy.
+
+## Application
+
+- `BracketGenerator` — Strategy facade;
+- `progress_completed_match` — переходы результата;
+- `settle_automatic_progression` — BYE и недостижимые узлы;
+- `StandingsService` — Round Robin таблица;
+- `RatingService` — ELO;
+- export services — CSV, JSON и XLSX.
+
+## Infrastructure
+
+- async SQLAlchemy engine;
+- PostgreSQL-модели;
+- Redis configuration;
+- JWT utilities;
+- Pydantic Settings.
+
+## Presentation
+
+Routers разделены по ответственности:
+
+- `system.py` — health, metrics, users, dev auth, WebSocket;
+- `tournaments.py` — команды, регистрации, сетки, standings, public API;
+- `matches.py` — результаты, споры, рейтинг;
+- `seasons.py` — сезоны и сезонная таблица;
+- `exports.py` — выгрузка файлов.
+
+## Транзакционная модель
+
+Результат матча обрабатывается в одной транзакции:
+
+1. проверяется участник;
+2. сохраняется submission;
+3. сравниваются два результата;
+4. завершается матч или открывается конфликт;
+5. выполняется progression;
+6. разрешаются BYE;
+7. рассчитывается ELO;
+8. создаётся rating history;
+9. публикуется WebSocket-событие.

@@ -1,11 +1,16 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tournament_hub.application.brackets import BracketGenerator
+from tournament_hub.application.matches import (
+    progress_completed_match,
+    settle_automatic_progression,
+)
+from tournament_hub.application.standings import StandingMatch, StandingsService
 from tournament_hub.application.state import ensure_transition
-from tournament_hub.domain.brackets import SingleEliminationGenerator
 from tournament_hub.domain.enums import MatchStatus, RegistrationStatus, TournamentStatus
 from tournament_hub.infrastructure.database import get_session
 from tournament_hub.infrastructure.models import Match, Registration, Team, Tournament
@@ -17,8 +22,10 @@ from tournament_hub.presentation.dependencies import (
 from tournament_hub.presentation.realtime import hub
 from tournament_hub.presentation.schemas import (
     MatchRead,
+    PublicTournamentRead,
     RegistrationCreate,
     RegistrationRead,
+    StandingRead,
     TeamCreate,
     TeamRead,
     TournamentCreate,
@@ -87,7 +94,13 @@ async def change_state(
             select(Match.id)
             .where(
                 Match.tournament_id == tournament_id,
-                Match.status.not_in({MatchStatus.COMPLETED, MatchStatus.TECHNICAL_WIN}),
+                Match.status.not_in(
+                    {
+                        MatchStatus.COMPLETED,
+                        MatchStatus.TECHNICAL_WIN,
+                        MatchStatus.CANCELLED,
+                    }
+                ),
             )
             .limit(1)
         )
@@ -122,6 +135,13 @@ async def register_team(
     )
     if existing is not None:
         raise HTTPException(409, "Team is already registered")
+    registrations_count = await session.scalar(
+        select(func.count(Registration.id)).where(Registration.tournament_id == tournament_id)
+    )
+    if (registrations_count or 0) >= tournament.max_participants:
+        raise HTTPException(409, "Tournament participant limit reached")
+    if await session.get(Team, payload.team_id) is None:
+        raise HTTPException(404, "Team not found")
     registration = Registration(tournament_id=tournament_id, team_id=payload.team_id)
     session.add(registration)
     await session.commit()
@@ -146,6 +166,8 @@ async def update_registration(
         raise HTTPException(404, "Registration not found")
     if action == "approve":
         registration.status = RegistrationStatus.APPROVED
+    elif action == "reject":
+        registration.status = RegistrationStatus.REJECTED
     elif action == "check-in" and registration.status == RegistrationStatus.APPROVED:
         registration.checked_in = True
     else:
@@ -171,6 +193,7 @@ async def generate_bracket(
         tournament.status = TournamentStatus.REGISTRATION_CLOSED
     if tournament.status != TournamentStatus.REGISTRATION_CLOSED:
         raise HTTPException(409, "Close registration first")
+
     registrations = list(
         await session.scalars(
             select(Registration).where(
@@ -187,40 +210,56 @@ async def generate_bracket(
             select(Team).where(Team.id.in_([item.team_id for item in registrations]))
         )
     }
-    generator = SingleEliminationGenerator()
+    if len(teams) != len(registrations):
+        raise HTTPException(409, "One or more registered teams no longer exist")
+
+    generator = BracketGenerator()
     seeded = generator.seed(
+        tournament.format,
         [(item.team_id, teams[item.team_id].name) for item in registrations],
         random_seed=random_seed,
     )
+    seed_by_team = {item.id: item.seed for item in seeded}
+    for registration in registrations:
+        registration.seed = seed_by_team[registration.team_id]
+
     matches: dict[int, Match] = {}
-    for node in generator.generate(seeded):
+    bye_matches: list[Match] = []
+    for node in generator.generate(tournament.format, seeded):
+        status = MatchStatus.READY if node.slot_a and node.slot_b else MatchStatus.PENDING
         match = Match(
             tournament_id=tournament_id,
             number=node.number,
             round_number=node.round_number,
+            bracket_stage=node.bracket_stage,
             participant_a_id=node.slot_a,
             participant_b_id=node.slot_b,
             next_match_number=node.next_match_number,
             next_slot=node.next_slot,
-            status=MatchStatus.READY if node.slot_a and node.slot_b else MatchStatus.PENDING,
+            loser_next_match_number=node.loser_next_match_number,
+            loser_next_slot=node.loser_next_slot,
+            status=status,
         )
+        if node.is_bye and node.slot_a:
+            match.winner_id = node.slot_a
+            match.status = MatchStatus.TECHNICAL_WIN
+            bye_matches.append(match)
         session.add(match)
         matches[node.number] = match
+
     await session.flush()
-    for match in matches.values():
-        if match.round_number == 1 and bool(match.participant_a_id) ^ bool(match.participant_b_id):
-            match.winner_id = match.participant_a_id or match.participant_b_id
-            match.status = MatchStatus.TECHNICAL_WIN
-            if match.next_match_number and match.winner_id:
-                target = matches[match.next_match_number]
-                setattr(target, f"participant_{match.next_slot}_id", match.winner_id)
-    for match in matches.values():
-        if match.participant_a_id and match.participant_b_id and match.status == MatchStatus.PENDING:
-            match.status = MatchStatus.READY
+    for match in bye_matches:
+        await progress_completed_match(session, match)
+    await settle_automatic_progression(session, tournament_id)
+
     tournament.status = TournamentStatus.BRACKET_READY
     await session.commit()
     result = sorted(matches.values(), key=lambda item: item.number)
-    await hub.publish(tournament_id, "bracket.generated", {"matches": len(result)})
+    await hub.publish(
+        tournament_id,
+        "bracket.generated",
+        {"matches": len(result), "format": tournament.format},
+    )
     return result
 
 
@@ -228,5 +267,97 @@ async def generate_bracket(
 async def get_bracket(
     tournament_id: UUID, session: AsyncSession = Depends(get_session)
 ) -> list[Match]:
+    await tournament_or_404(session, tournament_id)
     query = select(Match).where(Match.tournament_id == tournament_id).order_by(Match.number)
     return list(await session.scalars(query))
+
+
+@router.get("/tournaments/{tournament_id}/standings", response_model=list[StandingRead])
+async def get_standings(
+    tournament_id: UUID, session: AsyncSession = Depends(get_session)
+) -> list[StandingRead]:
+    tournament = await tournament_or_404(session, tournament_id)
+    registrations = list(
+        await session.scalars(
+            select(Registration).where(
+                Registration.tournament_id == tournament_id,
+                Registration.status == RegistrationStatus.APPROVED,
+            )
+        )
+    )
+    team_ids = [registration.team_id for registration in registrations]
+    teams = {
+        team.id: team.name
+        for team in await session.scalars(select(Team).where(Team.id.in_(team_ids)))
+    }
+    completed = list(
+        await session.scalars(
+            select(Match).where(
+                Match.tournament_id == tournament_id,
+                Match.status.in_({MatchStatus.COMPLETED, MatchStatus.TECHNICAL_WIN}),
+                Match.participant_a_id.is_not(None),
+                Match.participant_b_id.is_not(None),
+                Match.score_a.is_not(None),
+                Match.score_b.is_not(None),
+            )
+        )
+    )
+    rows = StandingsService().calculate(
+        teams,
+        [
+            StandingMatch(
+                participant_a_id=match.participant_a_id,
+                participant_b_id=match.participant_b_id,
+                score_a=match.score_a,
+                score_b=match.score_b,
+            )
+            for match in completed
+            if match.participant_a_id
+            and match.participant_b_id
+            and match.score_a is not None
+            and match.score_b is not None
+        ],
+    )
+    return [
+        StandingRead(
+            position=index,
+            participant_id=row.participant_id,
+            name=row.name,
+            played=row.played,
+            wins=row.wins,
+            draws=row.draws,
+            losses=row.losses,
+            score_for=row.score_for,
+            score_against=row.score_against,
+            score_difference=row.score_difference,
+            points=row.points,
+        )
+        for index, row in enumerate(rows, start=1)
+    ]
+
+
+@router.get("/public/tournaments/{slug}", response_model=PublicTournamentRead)
+async def public_tournament(
+    slug: str, session: AsyncSession = Depends(get_session)
+) -> PublicTournamentRead:
+    tournament = await session.scalar(select(Tournament).where(Tournament.slug == slug))
+    if tournament is None:
+        raise HTTPException(404, "Tournament not found")
+    matches = list(
+        await session.scalars(
+            select(Match).where(Match.tournament_id == tournament.id).order_by(Match.number)
+        )
+    )
+    registrations = await session.scalar(
+        select(func.count(Registration.id)).where(
+            Registration.tournament_id == tournament.id,
+            Registration.status == RegistrationStatus.APPROVED,
+        )
+    )
+    standings = await get_standings(tournament.id, session)
+    return PublicTournamentRead(
+        **TournamentRead.model_validate(tournament).model_dump(),
+        registrations=registrations or 0,
+        matches=[MatchRead.model_validate(match) for match in matches],
+        standings=standings,
+    )

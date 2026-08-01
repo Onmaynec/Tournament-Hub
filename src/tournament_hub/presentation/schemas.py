@@ -1,10 +1,13 @@
+from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from tournament_hub.domain.enums import (
+    BracketStage,
     MatchStatus,
     RegistrationStatus,
+    SeasonStatus,
     TournamentFormat,
     TournamentStatus,
     UserRole,
@@ -58,6 +61,7 @@ class TournamentCreate(BaseModel):
     game: str = Field(min_length=2, max_length=80)
     format: TournamentFormat = TournamentFormat.SINGLE_ELIMINATION
     organizer_id: UUID
+    season_id: UUID | None = None
     max_participants: int = Field(default=16, ge=2, le=1024)
 
 
@@ -69,6 +73,7 @@ class TournamentRead(BaseModel):
     game: str
     format: TournamentFormat
     status: TournamentStatus
+    season_id: UUID | None
     max_participants: int
 
     model_config = {"from_attributes": True}
@@ -104,6 +109,7 @@ class MatchRead(BaseModel):
     id: UUID
     number: int
     round_number: int
+    bracket_stage: BracketStage
     participant_a_id: UUID | None
     participant_b_id: UUID | None
     winner_id: UUID | None
@@ -112,5 +118,51 @@ class MatchRead(BaseModel):
     status: MatchStatus
     next_match_number: int | None
     next_slot: str | None
+    loser_next_match_number: int | None
+    loser_next_slot: str | None
 
     model_config = {"from_attributes": True}
+
+
+class StandingRead(BaseModel):
+    position: int
+    participant_id: UUID
+    name: str
+    played: int
+    wins: int
+    draws: int
+    losses: int
+    score_for: int
+    score_against: int
+    score_difference: int
+    points: int
+
+
+class SeasonCreate(BaseModel):
+    name: str = Field(min_length=3, max_length=120)
+    game: str = Field(min_length=2, max_length=80)
+    starts_at: datetime
+    ends_at: datetime
+
+    @model_validator(mode="after")
+    def validate_dates(self) -> "SeasonCreate":
+        if self.ends_at <= self.starts_at:
+            raise ValueError("ends_at must be later than starts_at")
+        return self
+
+
+class SeasonRead(BaseModel):
+    id: UUID
+    name: str
+    game: str
+    status: SeasonStatus
+    starts_at: datetime
+    ends_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class PublicTournamentRead(TournamentRead):
+    registrations: int
+    matches: list[MatchRead]
+    standings: list[StandingRead]

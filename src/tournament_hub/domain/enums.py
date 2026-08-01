@@ -17,6 +17,14 @@ class TournamentFormat(StrEnum):
     ROUND_ROBIN = "round_robin"
 
 
+class BracketStage(StrEnum):
+    WINNERS = "winners"
+    LOSERS = "losers"
+    GRAND_FINAL = "grand_final"
+    RESET_FINAL = "reset_final"
+    ROUND_ROBIN = "round_robin"
+
+
 class RegistrationStatus(StrEnum):
     SUBMITTED = "submitted"
     APPROVED = "approved"
@@ -30,6 +38,7 @@ class MatchStatus(StrEnum):
     DISPUTED = "disputed"
     COMPLETED = "completed"
     TECHNICAL_WIN = "technical_win"
+    CANCELLED = "cancelled"
 
 
 class UserRole(StrEnum):
@@ -39,3 +48,9 @@ class UserRole(StrEnum):
     CAPTAIN = "captain"
     PLAYER = "player"
     SPECTATOR = "spectator"
+
+
+class SeasonStatus(StrEnum):
+    DRAFT = "draft"
+    ACTIVE = "active"
+    COMPLETED = "completed"
