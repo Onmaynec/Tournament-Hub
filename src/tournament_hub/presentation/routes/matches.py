@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
+from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,8 +9,15 @@ from tournament_hub.application.matches import (
     progress_completed_match,
     settle_automatic_progression,
 )
+from tournament_hub.application.notifications import enqueue_notification
 from tournament_hub.application.rating import RatingService
-from tournament_hub.domain.enums import MatchStatus, TournamentFormat
+from tournament_hub.domain.enums import (
+    MatchStatus,
+    NotificationChannel,
+    NotificationEventType,
+    TournamentFormat,
+)
+from tournament_hub.infrastructure.config import get_settings
 from tournament_hub.infrastructure.database import get_session
 from tournament_hub.infrastructure.models import (
     Dispute,
@@ -17,6 +25,7 @@ from tournament_hub.infrastructure.models import (
     MatchResultSubmission,
     RatingHistory,
     Team,
+    TeamMember,
     Tournament,
 )
 from tournament_hub.presentation.dependencies import current_claims
@@ -24,6 +33,7 @@ from tournament_hub.presentation.realtime import hub
 from tournament_hub.presentation.schemas import DisputeCreate, MatchRead, ResultCreate
 
 router = APIRouter(prefix="/api/v1")
+settings = get_settings()
 
 
 @router.post("/matches/{match_id}/results", response_model=MatchRead)
@@ -86,6 +96,32 @@ async def submit_result(
             await progress_completed_match(session, match)
             await settle_automatic_progression(session, match.tournament_id)
             await _update_rating(session, tournament, match, is_draw=is_draw)
+            participant_ids = {
+                item
+                for item in (match.participant_a_id, match.participant_b_id)
+                if item is not None
+            }
+            recipients = set(
+                await session.scalars(
+                    select(TeamMember.user_id).where(TeamMember.team_id.in_(participant_ids))
+                )
+            )
+            for recipient_id in recipients:
+                await enqueue_notification(
+                    session,
+                    user_id=recipient_id,
+                    channel=NotificationChannel.DISCORD,
+                    event_type=NotificationEventType.TOURNAMENT_UPDATE,
+                    subject=f"match-result:{match.id}",
+                    payload={
+                        "subject": "Результат матча подтверждён",
+                        "message": (
+                            f"✅ Матч #{match.number} завершён со счётом "
+                            f"{match.score_a}:{match.score_b}."
+                        ),
+                        "match_id": str(match.id),
+                    },
+                )
 
     await session.commit()
     await session.refresh(match)
@@ -94,6 +130,17 @@ async def submit_result(
         "match.updated",
         {"id": str(match.id), "status": match.status},
     )
+    if match.status in {MatchStatus.COMPLETED, MatchStatus.TECHNICAL_WIN}:
+        redis = Redis.from_url(settings.redis_url, decode_responses=True)
+        try:
+            await redis.rpush(
+                settings.discord_automation_queue_name,
+                '{"action":"archive_room","match_id":"' + str(match.id) + '"}',
+            )
+        except Exception:
+            pass
+        finally:
+            await redis.aclose()
     return match
 
 
@@ -154,6 +201,27 @@ async def open_dispute(
     dispute = Dispute(match_id=match_id, **payload.model_dump())
     session.add(dispute)
     match.status = MatchStatus.DISPUTED
+    participant_ids = {
+        item for item in (match.participant_a_id, match.participant_b_id) if item is not None
+    }
+    recipients = set(
+        await session.scalars(
+            select(TeamMember.user_id).where(TeamMember.team_id.in_(participant_ids))
+        )
+    )
+    for recipient_id in recipients:
+        await enqueue_notification(
+            session,
+            user_id=recipient_id,
+            channel=NotificationChannel.DISCORD,
+            event_type=NotificationEventType.DISPUTE_UPDATE,
+            subject=f"dispute:{match.id}",
+            payload={
+                "subject": "Открыт спор по матчу",
+                "message": f"⚖️ По матчу #{match.number} открыт спор: {payload.reason}.",
+                "match_id": str(match.id),
+            },
+        )
     await session.commit()
     await hub.publish(match.tournament_id, "dispute.opened", {"id": str(dispute.id)})
     return {"id": str(dispute.id), "status": dispute.status}

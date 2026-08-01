@@ -26,3 +26,12 @@ nav { display: grid; gap: 8px; } nav a { padding: 12px 14px; color: #94a3b8; bor
 .identity-grid h3 { margin: 12px 0 6px; }
 .identity-grid p { color: #94a3b8; margin: 0; line-height: 1.55; }
 @media (max-width: 900px) { .identity-grid { grid-template-columns: 1fr; } }
+
+.header-actions { display: flex; align-items: center; gap: 10px; }
+.discord-login { padding: 11px 15px; border-radius: 12px; text-decoration: none; color: #fff; background: #5865f2; font-weight: 850; }
+.automation-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.automation-grid article { display: grid; gap: 8px; padding: 18px; border: 1px solid #2a354d; border-radius: 14px; background: rgba(10, 15, 27, .72); }
+.automation-grid b { color: #c4b5fd; }
+.automation-grid span { color: #94a3b8; line-height: 1.5; font-size: 13px; }
+@media (max-width: 1050px) { .automation-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .automation-grid { grid-template-columns: 1fr; } .header-actions { align-items: stretch; flex-direction: column; width: 100%; } }

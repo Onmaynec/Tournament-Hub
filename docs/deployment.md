@@ -92,3 +92,30 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
 Запишите его как `BOT_SERVICE_TOKEN` во всех сервисах API, Telegram и Discord. `LINK_CODE_TTL_SECONDS` по умолчанию равен `600`. Redis обязателен для production linking, поскольку гарантирует TTL и атомарный `GETDEL`.
+
+## Discord OAuth2 и Automation
+
+В Discord Developer Portal добавьте callback, совпадающий с `DISCORD_REDIRECT_URI`, и включите Server Members Intent для синхронизации ролей.
+
+```dotenv
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=
+DISCORD_REDIRECT_URI=https://example.com/api/v1/auth/discord/callback
+OAUTH_ALLOWED_REDIRECTS=https://example.com
+AUTH_COOKIE_SECURE=true
+BOT_SERVICE_TOKEN=long-random-secret
+```
+
+Боту выдаются только необходимые права Manage Channels, Manage Roles, Send Messages и Read Message History. Роль бота должна быть выше управляемых турнирных ролей.
+
+## Delivery worker
+
+Worker запускается обычным сервисом Docker Compose. Для email заполните SMTP-переменные. При горизонтальном масштабировании PostgreSQL `FOR UPDATE SKIP LOCKED` не позволяет двум worker одновременно захватить одну outbox-запись.
+
+После обновления выполните:
+
+```bash
+docker compose build
+docker compose run --rm migrate alembic upgrade head
+docker compose up -d
+```

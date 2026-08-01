@@ -97,3 +97,21 @@ alembic upgrade head
 ### `teams` и `team_members`
 
 В `teams` добавлены `max_members`, `max_substitutes` и `roster_locked_at`. В `team_members` добавлена enum-роль состава.
+
+## Миграция 0004 — Discord Automation
+
+### `discord_guild_configs`
+
+Настройка Discord-сервера на уровне турнира: guild, category, четыре управляемые роли, режим архивирования и флаг активности.
+
+### `discord_match_rooms`
+
+Идемпотентное соответствие `match_id → channel_id`. Статусы: pending, active, archived и failed. `match_id` уникален, поэтому повторная синхронизация не создаёт вторую комнату.
+
+### `refresh_sessions`
+
+Хранит только SHA-256 hash refresh token, срок действия, время отзыва, user-agent и IP. При обновлении старая запись получает `revoked_at`.
+
+### `notification_outbox`
+
+Содержит канал, тип события, JSON payload, уникальный idempotency key, попытки, следующую дату retry, последнюю ошибку и время успешной доставки.

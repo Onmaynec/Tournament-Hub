@@ -1,4 +1,4 @@
-# 🏗️ Архитектура Tournament Hub v0.3
+# 🏗️ Архитектура Tournament Hub v0.4
 
 ## Цели
 
@@ -99,3 +99,25 @@ flowchart LR
 ```
 
 `LinkCodeService` и `TeamRosterPolicy` являются чистыми application-компонентами. FastAPI routers отвечают только за authentication, persistence и преобразование ошибок в HTTP.
+
+## 🎮 Контур Discord Automation v0.4
+
+Discord API изолирован внутри `apps/discord_bot`. FastAPI рассчитывает планы доступа и ролей, сохраняет состояние и ставит задания в Redis. Благодаря этому ошибка Discord не откатывает результат матча или генерацию сетки.
+
+```mermaid
+flowchart TD
+    TournamentAPI --> AutomationQueue[(Redis discord automation)]
+    AutomationQueue --> DiscordBot
+    DiscordBot --> DiscordGuild
+    DiscordBot --> IntegrationAPI
+    IntegrationAPI --> DiscordTables[(Discord config / rooms)]
+    IntegrationAPI --> Audit[(Audit log)]
+```
+
+## 📨 Контур доставки
+
+`notification_outbox` является источником истины. Redis ускоряет обработку, но worker дополнительно выбирает просроченные `pending/retry` записи из PostgreSQL. Это предотвращает потерю сообщения при перезапуске Redis или worker.
+
+## 🔐 Контур OAuth2
+
+OAuth state хранится только в Redis и потребляется атомарно. Discord access token используется в callback для чтения `/users/@me`, после чего отбрасывается. Tournament Hub выдаёт собственный короткоживущий access JWT и opaque refresh session.

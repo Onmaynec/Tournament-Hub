@@ -23,14 +23,36 @@ class Settings(BaseSettings):
     discord_client_id: str = ""
     discord_client_secret: str = ""
     discord_redirect_uri: str = "http://localhost/api/v1/auth/discord/callback"
+    discord_oauth_scopes: str = "identify guilds"
+    oauth_allowed_redirects: str = "http://localhost,http://localhost:5173"
+    oauth_state_ttl_seconds: int = 600
+    auth_cookie_secure: bool = False
+    auth_cookie_domain: str | None = None
     bot_service_token: str = "development-bot-service-token"
     link_code_ttl_seconds: int = 600
+    delivery_queue_name: str = "tournament-hub:delivery"
+    discord_automation_queue_name: str = "tournament-hub:discord-automation"
+    delivery_max_attempts: int = 5
+    delivery_poll_seconds: int = 5
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "Tournament Hub <noreply@localhost>"
     cors_origins: str = "http://localhost,http://localhost:5173"
     log_level: str = "INFO"
 
     @property
     def cors_origin_list(self) -> list[str]:
         return [value.strip() for value in self.cors_origins.split(",") if value.strip()]
+
+    @property
+    def oauth_allowed_redirect_set(self) -> set[str]:
+        return {
+            value.strip().rstrip("/")
+            for value in self.oauth_allowed_redirects.split(",")
+            if value.strip()
+        }
 
 
 @lru_cache

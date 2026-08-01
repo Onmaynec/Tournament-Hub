@@ -210,14 +210,14 @@ function Dashboard() {
   return (
     <main className="shell">
       <aside className="sidebar">
-        <div className="brand"><span>🏆</span><div>Tournament Hub<small>v0.3 Identity & Teams</small></div></div>
+        <div className="brand"><span>🏆</span><div>Tournament Hub<small>v0.4 Discord Automation</small></div></div>
         <nav>
           <a className="active">⚡ Dashboard</a><a>🏟️ Турниры</a><a>🧩 Сетки</a>
-          <a>📊 Таблицы</a><a>👥 Команды</a><a>🔗 Аккаунты</a><a>🔔 Уведомления</a>
+          <a>📊 Таблицы</a><a>👥 Команды</a><a>🔗 Аккаунты</a><a>🔔 Уведомления</a><a>🎮 Discord Automation</a>
         </nav>
       </aside>
       <section className="content">
-        <header><div><p className="eyebrow">ORGANIZER CONSOLE</p><h1>Центр соревнований</h1></div><button>+ Создать турнир</button></header>
+        <header><div><p className="eyebrow">ORGANIZER CONSOLE</p><h1>Центр соревнований</h1></div><div className="header-actions"><a className="discord-login" href={`/api/v1/auth/discord/login?redirect_uri=${encodeURIComponent(window.location.origin)}`}>Войти через Discord</a><button>+ Создать турнир</button></div></header>
         <div className="stats">
           <article><span>Всего турниров</span><strong>{tournaments?.length ?? 0}</strong><small>в общей базе</small></article>
           <article><span>Команды</span><strong>{teams?.length ?? 0}</strong><small>единый ростер</small></article>
@@ -237,7 +237,7 @@ function Dashboard() {
           ) : <Empty title="Турниров пока нет" text="Создайте первый турнир через API или бота." />}
         </section>
         <section className="panel">
-          <div className="panel-title"><h2>👥 Команды и ростеры</h2><span>v0.3</span></div>
+          <div className="panel-title"><h2>👥 Команды и ростеры</h2><span>v0.4</span></div>
           {teams?.length ? (
             <div className="cards">
               {teams.slice(0, 8).map((team) => (
@@ -252,9 +252,18 @@ function Dashboard() {
           ) : <Empty title="Команд пока нет" text="Создайте команду через API и пригласите игроков одноразовой ссылкой." />}
         </section>
         <section className="identity-grid">
-          <article><span>🔗</span><h3>Единый аккаунт</h3><p>Одноразовые коды связывают Telegram и Discord за 10 минут.</p></article>
-          <article><span>🛡️</span><h3>Roster Lock</h3><p>Состав блокируется по времени и защищается audit log.</p></article>
-          <article><span>🔔</span><h3>Уведомления</h3><p>Игрок выбирает платформу и категории событий.</p></article>
+          <article><span>🎮</span><h3>Match Rooms</h3><p>Приватные Discord-каналы создаются для активных матчей и архивируются после результата.</p></article>
+          <article><span>🎖️</span><h3>Role Sync</h3><p>Роли участника, судьи, финалиста и чемпиона синхронизируются идемпотентно.</p></article>
+          <article><span>📨</span><h3>Delivery Worker</h3><p>Redis-очередь, exponential backoff, защита от дублей и dead-letter статус.</p></article>
+        </section>
+        <section className="panel automation-panel">
+          <div className="panel-title"><h2>🎮 Discord Automation</h2><span>v0.4</span></div>
+          <div className="automation-grid">
+            <article><b>OAuth2</b><span>HttpOnly cookies · CSRF state · refresh rotation</span></article>
+            <article><b>Match-room lifecycle</b><span>create · reuse · archive/delete · audit</span></article>
+            <article><b>Bot wizards</b><span>Telegram FSM · Discord Modal/Select</span></article>
+            <article><b>Notification outbox</b><span>Telegram · Discord · Email · retry</span></article>
+          </div>
         </section>
         {selected && (
           <section className="panel">

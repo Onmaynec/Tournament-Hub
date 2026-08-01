@@ -44,7 +44,7 @@ def export_xlsx(rows: Iterable[dict[str, Any]], *, title: str) -> bytes:
 
     meta = workbook.create_sheet("Турнир")
     meta.append(["Название", title])
-    meta.append(["Экспорт", "Tournament Hub v0.3"])
+    meta.append(["Экспорт", "Tournament Hub v0.4"])
 
     buffer = io.BytesIO()
     workbook.save(buffer)

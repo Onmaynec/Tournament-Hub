@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Cookie, Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,11 +14,13 @@ settings = get_settings()
 
 def current_claims(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+    th_access: str | None = Cookie(default=None),
 ) -> dict[str, object]:
-    if credentials is None:
+    token = credentials.credentials if credentials is not None else th_access
+    if token is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Authentication required")
     try:
-        return decode_access_token(credentials.credentials)
+        return decode_access_token(token)
     except ValueError as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from exc
 
