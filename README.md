@@ -4,7 +4,7 @@
 
 ### Единая платформа для проведения турниров в Telegram, Discord и Web
 
-[![Version](https://img.shields.io/badge/version-0.3.0-8b5cf6)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.4.0-5865F2)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
@@ -19,19 +19,18 @@
 
 ---
 
-## 🌟 Что нового в v0.3
+## 🌟 Что нового в v0.4
 
-- 🔗 безопасная привязка Telegram и Discord одноразовым кодом;
-- ⏱️ срок действия кода — 10 минут, повторное использование невозможно;
-- 👤 единый профиль пользователя и список связанных платформ;
-- 👥 приглашения игроков в команду по защищённому токену;
-- 🎖️ роли капитана, заместителя, игрока и запасного;
-- 🛡️ ограничения основного и запасного состава;
-- 🔒 roster lock с журналированием изменений;
-- 🔔 настройка канала и категорий уведомлений;
-- 🤖 команды `/link`, `/unlink` и `/profile` в Telegram и Discord;
-- ✅ исправлены Ruff, TypeScript и frontend Docker checks из CI v0.2;
-- 🧪 24 unit-теста для сеток, ELO, экспорта, linking и roster policy.
+- 🎮 приватные Discord match-room для каждого активного матча;
+- 🗂️ автоматическое создание, переиспользование и архивирование каналов;
+- 🎖️ роли участника, судьи, финалиста и чемпиона;
+- 🔄 идемпотентная синхронизация Discord-ролей;
+- 🔐 production-вход через Discord OAuth2;
+- 🍪 HttpOnly access/refresh cookies и ротация сессий;
+- 📨 delivery worker для Telegram, Discord и email;
+- ♻️ exponential backoff, ручной retry и dead-letter очередь;
+- 🧙 Telegram FSM и Discord Modal/Select мастера;
+- 🧪 37 unit-тестов для турниров, OAuth2, delivery и automation.
 
 ## ✨ Основные возможности
 
@@ -102,6 +101,35 @@ GET /api/v1/tournaments/{id}/export?format=xlsx
 
 Пользователь выбирает Telegram, Discord, email или отключение доставки и отдельно управляет уведомлениями о командах, турнирах, матчах и спорах.
 
+### 🎮 Discord Automation
+
+- отдельная категория турнира на Discord-сервере;
+- закрытые match-room для участников конкретного матча;
+- карточка матча и кнопки готовности, результата и вызова судьи;
+- политика `archive`, `delete` или `keep`;
+- автоматические роли участника, судьи, финалиста и чемпиона;
+- Redis-очередь задач и безопасный повторный `/discord_sync`;
+- audit log для конфигурации, комнат и ролей.
+
+### 🔐 Discord OAuth2
+
+- Authorization Code flow;
+- одноразовый CSRF `state` в Redis;
+- allowlist redirect URI;
+- access JWT и opaque refresh token в HttpOnly cookies;
+- SHA-256 hash refresh token в БД;
+- rotation при обновлении и отзыв при logout.
+
+### 📨 Delivery Worker
+
+- PostgreSQL outbox + Redis queue;
+- Telegram, Discord DM и SMTP adapters;
+- idempotency key для защиты от дублей;
+- exponential backoff;
+- permanent error и dead-letter status;
+- ручной retry из organizer API;
+- Prometheus-метрики доставки.
+
 ## 🖼️ Интерфейс
 
 | Панель организатора | Double Elimination | Standings |
@@ -137,8 +165,12 @@ flowchart LR
 
     APP --> DB[(PostgreSQL)]
     API --> REDIS[(Redis)]
-    WORKER[Background Worker] --> DB
-    WORKER --> REDIS
+    REDIS --> DELIVERY[Delivery Worker]
+    DELIVERY --> TGAPI[Telegram API]
+    DELIVERY --> DCAPI[Discord DM API]
+    DELIVERY --> SMTP[SMTP]
+    REDIS --> DCBOT[Discord Automation Consumer]
+    DCBOT --> GUILD[Discord Guild]
 ```
 
 Слои проекта:
@@ -185,10 +217,14 @@ Tournament-Hub/
 │       │   ├── exports.py
 │       │   ├── identities.py
 │       │   ├── teams.py
-│       │   └── notifications.py
+│       │   ├── notifications.py
+│       │   ├── delivery.py
+│       │   ├── oauth.py
+│       │   ├── discord_automation.py
+│       │   └── wizards.py
 │       └── api.py
-├── migrations/                 # Alembic 0001 + 0002 + 0003
-├── tests/                      # 24 unit-теста
+├── migrations/                 # Alembic 0001–0004
+├── tests/                      # 37 unit-тестов
 ├── docs/                       # русская документация
 ├── nginx/
 ├── docker-compose.yml
@@ -213,6 +249,9 @@ cp .env.example .env
 APP_SECRET_KEY=replace-with-a-long-random-secret
 TELEGRAM_BOT_TOKEN=
 DISCORD_BOT_TOKEN=
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=
+BOT_SERVICE_TOKEN=replace-with-a-long-service-secret
 ```
 
 ### 3. Запуск API, PostgreSQL, Redis и панели
@@ -275,6 +314,12 @@ alembic downgrade -1
 - roster lock и лимиты;
 - настройки уведомлений.
 
+Миграция `0004_discord_automation` добавляет:
+
+- Discord guild config и match-room registry;
+- OAuth refresh sessions;
+- notification outbox и delivery statuses.
+
 Подробнее: [docs/database.md](docs/database.md).
 
 ## 🔌 Основные API endpoints
@@ -329,6 +374,31 @@ GET    /api/v1/me/notification-preferences
 PATCH  /api/v1/me/notification-preferences
 ```
 
+### Discord Automation
+
+```text
+GET    /api/v1/tournaments/{id}/discord
+PUT    /api/v1/tournaments/{id}/discord
+POST   /api/v1/tournaments/{id}/discord/sync
+GET    /api/v1/integrations/discord/tasks/next
+GET    /api/v1/integrations/discord/matches/{id}/room-plan
+PUT    /api/v1/integrations/discord/matches/{id}/room
+GET    /api/v1/integrations/discord/tournaments/{id}/role-plan
+```
+
+### OAuth2 и доставка
+
+```text
+GET    /api/v1/auth/discord/login
+GET    /api/v1/auth/discord/callback
+POST   /api/v1/auth/refresh
+POST   /api/v1/auth/logout
+GET    /api/v1/auth/session
+POST   /api/v1/notifications/events
+GET    /api/v1/notifications/outbox
+POST   /api/v1/notifications/outbox/{id}/retry
+```
+
 ### Система
 
 ```text
@@ -346,6 +416,9 @@ GET    /metrics
 |---|---|
 | `/start` | главное меню |
 | `/help` | справочник |
+| `/team_create` | FSM-мастер команды |
+| `/tournament_create` | FSM-мастер турнира |
+| `/cancel` | отменить активный мастер |
 | `/tournaments` | турниры и их UUID |
 | `/bracket <ID>` | сетка турнира |
 | `/standings <ID>` | standings Round Robin |
@@ -359,6 +432,10 @@ GET    /metrics
 
 | Команда | Назначение |
 |---|---|
+| `/discord_configure tournament_id:` | создать категорию и роли |
+| `/discord_sync tournament_id:` | синхронизировать комнаты и роли |
+| `/team_create` | Discord Modal создания команды |
+| `/tournament_create tournament_format:` | Modal/Select создания турнира |
 | `/tournament_list` | список турниров |
 | `/tournament_bracket tournament_id:` | сетка турнира |
 | `/tournament_standings tournament_id:` | таблица турнира |
@@ -384,9 +461,14 @@ GET    /metrics
 | `DISCORD_BOT_TOKEN` | Discord bot token |
 | `DISCORD_CLIENT_ID` | OAuth2 client ID |
 | `DISCORD_CLIENT_SECRET` | OAuth2 client secret |
+| `DISCORD_REDIRECT_URI` | callback Discord OAuth2 |
+| `OAUTH_ALLOWED_REDIRECTS` | allowlist frontend redirect URI |
+| `AUTH_COOKIE_SECURE` | Secure для auth cookies |
 | `CORS_ORIGINS` | разрешённые frontend origins |
 | `BOT_SERVICE_TOKEN` | секрет между API и ботами |
 | `LINK_CODE_TTL_SECONDS` | время жизни одноразового кода |
+| `DELIVERY_MAX_ATTEMPTS` | лимит повторов доставки |
+| `SMTP_HOST` | SMTP-сервер email adapter |
 | `LOG_LEVEL` | уровень логирования |
 
 Шаблон: [.env.example](.env.example).
@@ -415,7 +497,11 @@ npm run build
 - CSV, JSON и XLSX;
 - состояния турнира;
 - одноразовые link codes;
-- правила roster lock и лимитов состава.
+- правила roster lock и лимитов состава;
+- OAuth state и refresh token hashing;
+- delivery envelope, idempotency и retry policy;
+- Discord channel naming и task keys;
+- FSM lifecycle, cancel и expiration.
 
 ## 🛡️ Безопасность
 
@@ -436,26 +522,23 @@ npm run build
 
 - [x] FastAPI + PostgreSQL + Redis;
 - [x] Telegram и Discord MVP;
-- [x] Single Elimination + BYE;
-- [x] Double Elimination + Reset Final;
-- [x] Round Robin + standings;
-- [x] ELO и rating history;
-- [x] сезоны;
-- [x] визуальная сетка;
-- [x] публичная страница;
-- [x] CSV / JSON / XLSX;
-- [x] Docker + CI;
+- [x] Single / Double Elimination и Round Robin;
+- [x] ELO, сезоны, export и public pages;
 - [x] единый аккаунт Telegram ↔ Discord;
 - [x] приглашения, роли состава и roster lock;
-- [x] настройки уведомлений.
+- [x] Discord match-room и tournament roles;
+- [x] Discord OAuth2;
+- [x] Telegram FSM и Discord Modal/Select мастера;
+- [x] delivery worker, retry и dead-letter;
+- [x] Docker + CI.
 
 ### Следующая версия
 
-- автоматическое создание Discord-категорий и match-room каналов;
-- настраиваемые Discord-роли участника, судьи, финалиста и чемпиона;
-- Discord OAuth2 для веб-панели;
-- полноценные FSM-мастера создания команды и турнира;
-- delivery worker для уведомлений и повторных попыток.
+- BO1 / BO3 / BO5 и карты серии;
+- map pool и veto;
+- расписание, переносы и match check-in;
+- технические результаты и замены состава;
+- календарь и `.ics` export.
 
 ## 📚 Документация
 
@@ -464,6 +547,9 @@ npm run build
 - [Алгоритмы сеток](docs/bracket-algorithms.md)
 - [Сезоны и экспорт](docs/seasons-and-exports.md)
 - [Аккаунты и команды](docs/identity-and-teams.md)
+- [Discord Automation](docs/discord-automation.md)
+- [Discord OAuth2](docs/oauth2.md)
+- [Delivery Worker](docs/notifications.md)
 - [Команды ботов](docs/bot-commands.md)
 - [Развёртывание](docs/deployment.md)
 - [Вклад в проект](CONTRIBUTING.md)
