@@ -26,31 +26,11 @@ from tournament_hub.presentation.schemas import (
     RegistrationCreate,
     RegistrationRead,
     StandingRead,
-    TeamCreate,
-    TeamRead,
     TournamentCreate,
     TournamentRead,
 )
 
 router = APIRouter(prefix="/api/v1")
-
-
-@router.get("/teams", response_model=list[TeamRead])
-async def list_teams(session: AsyncSession = Depends(get_session)) -> list[Team]:
-    return list(await session.scalars(select(Team).order_by(Team.rating.desc())))
-
-
-@router.post("/teams", response_model=TeamRead, status_code=201)
-async def create_team(
-    payload: TeamCreate,
-    session: AsyncSession = Depends(get_session),
-    _: dict[str, object] = Depends(current_claims),
-) -> Team:
-    team = Team(**payload.model_dump())
-    session.add(team)
-    await session.commit()
-    await session.refresh(team)
-    return team
 
 
 @router.get("/tournaments", response_model=list[TournamentRead])
@@ -276,7 +256,7 @@ async def get_bracket(
 async def get_standings(
     tournament_id: UUID, session: AsyncSession = Depends(get_session)
 ) -> list[StandingRead]:
-    tournament = await tournament_or_404(session, tournament_id)
+    await tournament_or_404(session, tournament_id)
     registrations = list(
         await session.scalars(
             select(Registration).where(

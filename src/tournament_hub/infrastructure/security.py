@@ -6,7 +6,6 @@ from jose import JWTError, jwt
 
 from tournament_hub.infrastructure.config import get_settings
 
-
 settings = get_settings()
 
 

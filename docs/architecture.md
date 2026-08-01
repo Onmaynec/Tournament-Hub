@@ -1,4 +1,4 @@
-# 🏗️ Архитектура Tournament Hub v0.2
+# 🏗️ Архитектура Tournament Hub v0.3
 
 ## Цели
 
@@ -82,3 +82,20 @@ Routers разделены по ответственности:
 7. рассчитывается ELO;
 8. создаётся rating history;
 9. публикуется WebSocket-событие.
+
+## 🔗 Identity & Team layer — v0.3
+
+```mermaid
+flowchart LR
+    TG[Telegram /link] --> IR[Integration Router]
+    DC[Discord /link] --> IR
+    IR --> LC[LinkCodeService]
+    LC --> R[(Redis GETDEL)]
+    IR --> UI[(UserIdentity)]
+    API[Teams API] --> RP[TeamRosterPolicy]
+    RP --> TM[(TeamMember)]
+    API --> INV[(TeamInvitation)]
+    API --> AUD[(AuditLog)]
+```
+
+`LinkCodeService` и `TeamRosterPolicy` являются чистыми application-компонентами. FastAPI routers отвечают только за authentication, persistence и преобразование ошибок в HTTP.

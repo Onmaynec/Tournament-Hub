@@ -23,6 +23,10 @@ class TournamentClient(discord.Client):
 client = TournamentClient()
 
 
+def service_headers() -> dict[str, str]:
+    return {"X-Bot-Service-Token": settings.bot_service_token}
+
+
 async def api_get(path: str) -> object:
     async with httpx.AsyncClient(timeout=10) as http:
         response = await http.get(f"{settings.api_base_url}{path}")
@@ -30,9 +34,93 @@ async def api_get(path: str) -> object:
         return response.json()
 
 
+async def api_post(path: str, payload: dict[str, object]) -> object:
+    async with httpx.AsyncClient(timeout=10) as http:
+        response = await http.post(
+            f"{settings.api_base_url}{path}",
+            json=payload,
+            headers=service_headers(),
+        )
+        response.raise_for_status()
+        return response.json() if response.content else {}
+
+
+def discord_identity(user: discord.User | discord.Member) -> dict[str, object]:
+    return {
+        "platform": "discord",
+        "external_id": str(user.id),
+        "username": str(user),
+        "display_name": user.display_name,
+    }
+
+
 @client.event
 async def on_ready() -> None:
     print(f"Tournament Hub Discord bot connected as {client.user}")
+
+
+@client.tree.command(name="profile", description="Показать единый профиль Tournament Hub")
+async def profile(interaction: discord.Interaction) -> None:
+    await interaction.response.defer(ephemeral=True)
+    data = await api_post("/integrations/identities/ensure", discord_identity(interaction.user))
+    if not isinstance(data, dict):
+        await interaction.followup.send("Не удалось загрузить профиль.", ephemeral=True)
+        return
+    embed = discord.Embed(title="👤 Единый профиль", colour=discord.Colour.blurple())
+    embed.add_field(name="Имя", value=data["display_name"], inline=True)
+    embed.add_field(name="Рейтинг", value=str(data["rating"]), inline=True)
+    embed.add_field(name="UUID", value=f"`{data['id']}`", inline=False)
+    await interaction.followup.send(embed=embed, ephemeral=True)
+
+
+@client.tree.command(name="link", description="Подтвердить одноразовый код привязки")
+@app_commands.describe(code="Код, полученный в Telegram")
+async def link(interaction: discord.Interaction, code: str) -> None:
+    await interaction.response.defer(ephemeral=True)
+    await api_post(
+        "/integrations/link-codes/confirm",
+        {
+            "code": code,
+            "platform": "discord",
+            "external_id": str(interaction.user.id),
+            "username": str(interaction.user),
+        },
+    )
+    await interaction.followup.send(
+        "✅ Discord успешно привязан к единому аккаунту.",
+        ephemeral=True,
+    )
+
+
+@client.tree.command(name="link_telegram", description="Получить код привязки Telegram")
+async def link_telegram(interaction: discord.Interaction) -> None:
+    await interaction.response.defer(ephemeral=True)
+    data = await api_post(
+        "/integrations/link-codes",
+        discord_identity(interaction.user) | {"target_platform": "telegram"},
+    )
+    if not isinstance(data, dict):
+        await interaction.followup.send("Не удалось создать код.", ephemeral=True)
+        return
+    await interaction.followup.send(
+        f"🔗 В Telegram отправьте `/link {data['code']}`. "
+        f"Код действует {int(data['expires_in']) // 60} минут.",
+        ephemeral=True,
+    )
+
+
+@client.tree.command(name="unlink_telegram", description="Отвязать Telegram-аккаунт")
+async def unlink_telegram(interaction: discord.Interaction) -> None:
+    await interaction.response.defer(ephemeral=True)
+    await api_post(
+        "/integrations/identities/unlink",
+        {
+            "source_platform": "discord",
+            "source_external_id": str(interaction.user.id),
+            "target_platform": "telegram",
+        },
+    )
+    await interaction.followup.send("🔓 Telegram-аккаунт отвязан.", ephemeral=True)
 
 
 @client.tree.command(name="tournament_list", description="Показать доступные турниры")

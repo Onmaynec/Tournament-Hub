@@ -4,7 +4,7 @@
 
 ### Единая платформа для проведения турниров в Telegram, Discord и Web
 
-[![Version](https://img.shields.io/badge/version-0.2.0-8b5cf6)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.3.0-8b5cf6)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
@@ -19,23 +19,19 @@
 
 ---
 
-## 🌟 Что нового в v0.2
+## 🌟 Что нового в v0.3
 
-- 🥇 полноценная генерация **Double Elimination**;
-- 🔻 верхняя и нижняя сетка, гранд-финал и условный reset-финал;
-- 🔄 автоматическое продвижение победителя и проигравшего;
-- 🕊️ безопасная обработка `BYE`, включая нижнюю сетку;
-- 🔁 расписание **Round Robin** методом вращения;
-- 📊 standings с очками и тай-брейками;
-- 🤝 ничьи для Round Robin и ELO с результатом `0.5`;
-- 🗓️ сезоны и сезонный рейтинг;
-- 📦 экспорт турнира в `CSV`, `JSON` и `XLSX`;
-- 🧩 визуальная сетка с масштабированием;
-- 🌐 публичная страница `/tournaments/{slug}`;
-- 🤖 новые команды Telegram и Discord;
-- 🧪 16 unit-тестов для алгоритмов, рейтинга и экспорта.
-
-Полный список изменений: [CHANGELOG.md](CHANGELOG.md).
+- 🔗 безопасная привязка Telegram и Discord одноразовым кодом;
+- ⏱️ срок действия кода — 10 минут, повторное использование невозможно;
+- 👤 единый профиль пользователя и список связанных платформ;
+- 👥 приглашения игроков в команду по защищённому токену;
+- 🎖️ роли капитана, заместителя, игрока и запасного;
+- 🛡️ ограничения основного и запасного состава;
+- 🔒 roster lock с журналированием изменений;
+- 🔔 настройка канала и категорий уведомлений;
+- 🤖 команды `/link`, `/unlink` и `/profile` в Telegram и Discord;
+- ✅ исправлены Ruff, TypeScript и frontend Docker checks из CI v0.2;
+- 🧪 24 unit-теста для сеток, ELO, экспорта, linking и roster policy.
 
 ## ✨ Основные возможности
 
@@ -83,6 +79,28 @@ GET /api/v1/tournaments/{id}/export?format=xlsx
 ```
 
 Экспорт содержит метаданные турнира, регистрации, матчи, счёт, победителей и статусы.
+
+### 🔗 Единый аккаунт
+
+- Telegram, Discord и email identities;
+- уникальность внешнего аккаунта на всей платформе;
+- одноразовые коды в Redis;
+- атомарное потребление кода через `GETDEL`;
+- запрет удаления последнего способа входа;
+- audit log для связывания и отвязки.
+
+### 👥 Команды и ростеры
+
+- создание команды вместе с капитаном;
+- приглашения со сроком действия;
+- роли `captain`, `deputy`, `player`, `substitute`;
+- отдельные лимиты основного состава и запасных;
+- roster lock по UTC-времени;
+- аудит приглашений, принятия и удаления игроков.
+
+### 🔔 Уведомления
+
+Пользователь выбирает Telegram, Discord, email или отключение доставки и отдельно управляет уведомлениями о командах, турнирах, матчах и спорах.
 
 ## 🖼️ Интерфейс
 
@@ -164,10 +182,13 @@ Tournament-Hub/
 │       │   ├── tournaments.py
 │       │   ├── matches.py
 │       │   ├── seasons.py
-│       │   └── exports.py
+│       │   ├── exports.py
+│       │   ├── identities.py
+│       │   ├── teams.py
+│       │   └── notifications.py
 │       └── api.py
-├── migrations/                 # Alembic 0001 + 0002
-├── tests/                      # 16 unit-тестов
+├── migrations/                 # Alembic 0001 + 0002 + 0003
+├── tests/                      # 24 unit-теста
 ├── docs/                       # русская документация
 ├── nginx/
 ├── docker-compose.yml
@@ -245,13 +266,14 @@ alembic current
 alembic downgrade -1
 ```
 
-Миграция `0002_competition_formats` добавляет:
+Миграция `0002_competition_formats` добавляет турнирные форматы, сезоны и историю рейтинга.
 
-- `seasons`;
-- `rating_history`;
-- `tournaments.season_id`;
-- `matches.bracket_stage`;
-- переход проигравшего в следующую нижнюю сетку.
+Миграция `0003_identity_and_teams` добавляет:
+
+- уникальные Telegram/Discord identities;
+- приглашения и роли состава;
+- roster lock и лимиты;
+- настройки уведомлений.
 
 Подробнее: [docs/database.md](docs/database.md).
 
@@ -290,6 +312,23 @@ GET    /api/v1/seasons/{id}/leaderboard
 GET    /api/v1/seasons/{id}/tournaments
 ```
 
+### Аккаунты и команды
+
+```text
+GET    /api/v1/me/identities
+POST   /api/v1/account-links/codes
+POST   /api/v1/account-links/confirm
+DELETE /api/v1/me/identities/{identity_id}
+GET    /api/v1/teams
+POST   /api/v1/teams
+GET    /api/v1/teams/{id}/roster
+POST   /api/v1/teams/{id}/invitations
+POST   /api/v1/team-invitations/{token}/accept
+PUT    /api/v1/teams/{id}/roster-lock
+GET    /api/v1/me/notification-preferences
+PATCH  /api/v1/me/notification-preferences
+```
+
 ### Система
 
 ```text
@@ -311,6 +350,10 @@ GET    /metrics
 | `/bracket <ID>` | сетка турнира |
 | `/standings <ID>` | standings Round Robin |
 | `/rating` | глобальный рейтинг |
+| `/profile` | единый профиль |
+| `/link discord` | код привязки Discord |
+| `/link <КОД>` | подтверждение обратной привязки |
+| `/unlink discord` | отвязка Discord |
 
 ## 🎮 Discord slash-команды
 
@@ -320,6 +363,10 @@ GET    /metrics
 | `/tournament_bracket tournament_id:` | сетка турнира |
 | `/tournament_standings tournament_id:` | таблица турнира |
 | `/rating` | глобальный рейтинг |
+| `/profile` | единый профиль |
+| `/link code:` | подтверждение кода Telegram |
+| `/link_telegram` | код привязки Telegram |
+| `/unlink_telegram` | отвязка Telegram |
 
 Подробности: [docs/bot-commands.md](docs/bot-commands.md).
 
@@ -338,6 +385,8 @@ GET    /metrics
 | `DISCORD_CLIENT_ID` | OAuth2 client ID |
 | `DISCORD_CLIENT_SECRET` | OAuth2 client secret |
 | `CORS_ORIGINS` | разрешённые frontend origins |
+| `BOT_SERVICE_TOKEN` | секрет между API и ботами |
+| `LINK_CODE_TTL_SECONDS` | время жизни одноразового кода |
 | `LOG_LEVEL` | уровень логирования |
 
 Шаблон: [.env.example](.env.example).
@@ -364,7 +413,9 @@ npm run build
 - standings и тай-брейки;
 - ELO, включая ничью;
 - CSV, JSON и XLSX;
-- состояния турнира.
+- состояния турнира;
+- одноразовые link codes;
+- правила roster lock и лимитов состава.
 
 ## 🛡️ Безопасность
 
@@ -393,17 +444,18 @@ npm run build
 - [x] визуальная сетка;
 - [x] публичная страница;
 - [x] CSV / JSON / XLSX;
-- [x] Docker + CI.
+- [x] Docker + CI;
+- [x] единый аккаунт Telegram ↔ Discord;
+- [x] приглашения, роли состава и roster lock;
+- [x] настройки уведомлений.
 
 ### Следующая версия
 
-- [ ] безопасная привязка Telegram ↔ Discord через Redis-код;
-- [ ] Discord OAuth2;
-- [ ] автоматическое создание Discord match rooms;
-- [ ] полноценный мастер создания турнира в ботах;
-- [ ] расширенные споры и судейские решения;
-- [ ] integration и E2E тесты;
-- [ ] уведомления и scheduler.
+- автоматическое создание Discord-категорий и match-room каналов;
+- настраиваемые Discord-роли участника, судьи, финалиста и чемпиона;
+- Discord OAuth2 для веб-панели;
+- полноценные FSM-мастера создания команды и турнира;
+- delivery worker для уведомлений и повторных попыток.
 
 ## 📚 Документация
 
@@ -411,6 +463,7 @@ npm run build
 - [База данных](docs/database.md)
 - [Алгоритмы сеток](docs/bracket-algorithms.md)
 - [Сезоны и экспорт](docs/seasons-and-exports.md)
+- [Аккаунты и команды](docs/identity-and-teams.md)
 - [Команды ботов](docs/bot-commands.md)
 - [Развёртывание](docs/deployment.md)
 - [Вклад в проект](CONTRIBUTING.md)

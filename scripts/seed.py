@@ -5,9 +5,12 @@ from sqlalchemy import select
 
 from tournament_hub.application.brackets import BracketGenerator
 from tournament_hub.domain.enums import (
+    IdentityPlatform,
     MatchStatus,
+    NotificationChannel,
     RegistrationStatus,
     SeasonStatus,
+    TeamMemberRole,
     TournamentFormat,
     TournamentStatus,
     UserRole,
@@ -15,11 +18,14 @@ from tournament_hub.domain.enums import (
 from tournament_hub.infrastructure.database import Base, SessionFactory, engine
 from tournament_hub.infrastructure.models import (
     Match,
+    NotificationPreference,
     Registration,
     Season,
     Team,
+    TeamMember,
     Tournament,
     User,
+    UserIdentity,
 )
 
 
@@ -36,6 +42,20 @@ async def seed() -> None:
         organizer = User(display_name="Demo Organizer", role=UserRole.ORGANIZER)
         session.add(organizer)
         await session.flush()
+        session.add_all(
+            [
+                UserIdentity(
+                    user_id=organizer.id,
+                    platform=IdentityPlatform.TELEGRAM,
+                    external_id="demo-organizer-telegram",
+                    username="demo_organizer",
+                ),
+                NotificationPreference(
+                    user_id=organizer.id,
+                    channel=NotificationChannel.TELEGRAM,
+                ),
+            ]
+        )
 
         teams: list[Team] = []
         for index in range(1, 9):
@@ -44,6 +64,22 @@ async def seed() -> None:
             await session.flush()
             team = Team(name=f"Demo Team {index}", tag=f"DT{index}", captain_id=captain.id)
             session.add(team)
+            await session.flush()
+            session.add_all(
+                [
+                    TeamMember(
+                        team_id=team.id,
+                        user_id=captain.id,
+                        role=TeamMemberRole.CAPTAIN,
+                    ),
+                    UserIdentity(
+                        user_id=captain.id,
+                        platform=IdentityPlatform.DISCORD,
+                        external_id=f"demo-captain-{index}",
+                        username=f"captain{index}",
+                    ),
+                ]
+            )
             teams.append(team)
         await session.flush()
 
@@ -60,7 +96,7 @@ async def seed() -> None:
         tournament = Tournament(
             name="Tournament Hub Demo League",
             slug="tournament-hub-demo-league",
-            description="Демонстрационный Round Robin турнир версии 0.2.",
+            description="Демонстрационный Round Robin турнир версии 0.3.",
             game="Counter-Strike 2",
             format=TournamentFormat.ROUND_ROBIN,
             status=TournamentStatus.BRACKET_READY,

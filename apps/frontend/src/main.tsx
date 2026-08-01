@@ -14,6 +14,18 @@ type Tournament = {
   max_participants: number;
 };
 
+
+type Team = {
+  id: string;
+  name: string;
+  tag: string;
+  captain_id: string;
+  rating: number;
+  max_members: number;
+  max_substitutes: number;
+  roster_locked_at: string | null;
+};
+
 type Match = {
   id: string;
   number: number;
@@ -184,6 +196,7 @@ function PublicPage({ slug }: { slug: string }) {
 
 function Dashboard() {
   const { data: tournaments, loading, error } = useJson<Tournament[]>("/api/v1/tournaments");
+  const { data: teams } = useJson<Team[]>("/api/v1/teams");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<"bracket" | "standings">("bracket");
   const selected = tournaments?.find((item) => item.id === selectedId) ?? tournaments?.[0] ?? null;
@@ -197,18 +210,18 @@ function Dashboard() {
   return (
     <main className="shell">
       <aside className="sidebar">
-        <div className="brand"><span>🏆</span><div>Tournament Hub<small>v0.2 Competition</small></div></div>
+        <div className="brand"><span>🏆</span><div>Tournament Hub<small>v0.3 Identity & Teams</small></div></div>
         <nav>
           <a className="active">⚡ Dashboard</a><a>🏟️ Турниры</a><a>🧩 Сетки</a>
-          <a>📊 Таблицы</a><a>🗓️ Сезоны</a><a>📦 Экспорт</a>
+          <a>📊 Таблицы</a><a>👥 Команды</a><a>🔗 Аккаунты</a><a>🔔 Уведомления</a>
         </nav>
       </aside>
       <section className="content">
         <header><div><p className="eyebrow">ORGANIZER CONSOLE</p><h1>Центр соревнований</h1></div><button>+ Создать турнир</button></header>
         <div className="stats">
           <article><span>Всего турниров</span><strong>{tournaments?.length ?? 0}</strong><small>в общей базе</small></article>
-          <article><span>Форматы v0.2</span><strong>3</strong><small>SE · DE · RR</small></article>
-          <article><span>Экспорт</span><strong>3</strong><small>CSV · JSON · XLSX</small></article>
+          <article><span>Команды</span><strong>{teams?.length ?? 0}</strong><small>единый ростер</small></article>
+          <article><span>Связанные платформы</span><strong>3</strong><small>Telegram · Discord · Email</small></article>
         </div>
         <section className="panel tournament-panel">
           <div className="panel-title"><h2>Последние турниры</h2><span>LIVE DATA</span></div>
@@ -222,6 +235,26 @@ function Dashboard() {
               ))}
             </div>
           ) : <Empty title="Турниров пока нет" text="Создайте первый турнир через API или бота." />}
+        </section>
+        <section className="panel">
+          <div className="panel-title"><h2>👥 Команды и ростеры</h2><span>v0.3</span></div>
+          {teams?.length ? (
+            <div className="cards">
+              {teams.slice(0, 8).map((team) => (
+                <article className="card team-card" key={team.id}>
+                  <div className="game">[{team.tag}]</div>
+                  <h3>{team.name}</h3>
+                  <div className="meta"><span>Рейтинг {team.rating}</span><b>{team.roster_locked_at ? "ROSTER LOCK" : "OPEN"}</b></div>
+                  <small>Состав: {team.max_members} + {team.max_substitutes} запасных</small>
+                </article>
+              ))}
+            </div>
+          ) : <Empty title="Команд пока нет" text="Создайте команду через API и пригласите игроков одноразовой ссылкой." />}
+        </section>
+        <section className="identity-grid">
+          <article><span>🔗</span><h3>Единый аккаунт</h3><p>Одноразовые коды связывают Telegram и Discord за 10 минут.</p></article>
+          <article><span>🛡️</span><h3>Roster Lock</h3><p>Состав блокируется по времени и защищается audit log.</p></article>
+          <article><span>🔔</span><h3>Уведомления</h3><p>Игрок выбирает платформу и категории событий.</p></article>
         </section>
         {selected && (
           <section className="panel">

@@ -4,7 +4,6 @@ from openpyxl import load_workbook
 
 from tournament_hub.application.exports import export_csv, export_json, export_xlsx
 
-
 ROWS = [
     {
         "match_number": 1,

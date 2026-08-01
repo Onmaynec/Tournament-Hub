@@ -54,3 +54,31 @@ class SeasonStatus(StrEnum):
     DRAFT = "draft"
     ACTIVE = "active"
     COMPLETED = "completed"
+
+
+class IdentityPlatform(StrEnum):
+    TELEGRAM = "telegram"
+    DISCORD = "discord"
+    EMAIL = "email"
+
+
+class TeamMemberRole(StrEnum):
+    CAPTAIN = "captain"
+    DEPUTY = "deputy"
+    PLAYER = "player"
+    SUBSTITUTE = "substitute"
+
+
+class InvitationStatus(StrEnum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+    EXPIRED = "expired"
+    CANCELLED = "cancelled"
+
+
+class NotificationChannel(StrEnum):
+    TELEGRAM = "telegram"
+    DISCORD = "discord"
+    EMAIL = "email"
+    NONE = "none"

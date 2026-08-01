@@ -7,7 +7,16 @@ from prometheus_client import Counter
 
 from tournament_hub.infrastructure.config import get_settings
 from tournament_hub.infrastructure.database import Base, engine
-from tournament_hub.presentation.routes import exports, matches, seasons, system, tournaments
+from tournament_hub.presentation.routes import (
+    exports,
+    identities,
+    matches,
+    notifications,
+    seasons,
+    system,
+    teams,
+    tournaments,
+)
 
 settings = get_settings()
 requests_total = Counter("tournament_hub_requests_total", "HTTP requests", ["method", "path"])
@@ -24,7 +33,7 @@ async def lifespan(_: FastAPI):
 def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
-        version="0.2.0",
+        version="0.3.0",
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         default_response_class=ORJSONResponse,
@@ -46,6 +55,9 @@ def create_app() -> FastAPI:
 
     app.include_router(system.router)
     app.include_router(tournaments.router)
+    app.include_router(teams.router)
+    app.include_router(identities.router)
+    app.include_router(notifications.router)
     app.include_router(matches.router)
     app.include_router(seasons.router)
     app.include_router(exports.router)

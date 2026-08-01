@@ -6,7 +6,6 @@ from typing import Any
 
 from openpyxl import Workbook
 
-
 EXPORT_HEADERS = [
     "match_number",
     "stage",
@@ -45,7 +44,7 @@ def export_xlsx(rows: Iterable[dict[str, Any]], *, title: str) -> bytes:
 
     meta = workbook.create_sheet("Турнир")
     meta.append(["Название", title])
-    meta.append(["Экспорт", "Tournament Hub v0.2"])
+    meta.append(["Экспорт", "Tournament Hub v0.3"])
 
     buffer = io.BytesIO()
     workbook.save(buffer)

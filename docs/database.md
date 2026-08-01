@@ -75,6 +75,25 @@ alembic upgrade head
 Порядок:
 
 1. `0001_initial` — базовая схема;
-2. `0002_competition_formats` — форматы v0.2, сезоны и rating history.
+2. `0002_competition_formats` — форматы v0.2, сезоны и rating history;
+3. `0003_identity_and_teams` — identities, приглашения, роли ростера и уведомления.
 
 Миграция v0.2 использует `checkfirst`, поэтому безопасна для новой установки, где первоначальная схема создаётся из актуальной metadata.
+
+## Таблицы v0.3
+
+### `user_identities`
+
+Добавлена уникальность `user_id + platform`. Глобальная уникальность `platform + external_id` предотвращает привязку одного Discord или Telegram аккаунта к двум пользователям.
+
+### `team_invitations`
+
+Хранит token, team, invited user, creator, role, status и `expires_at`. Индекс `team_id + status` ускоряет очередь активных приглашений.
+
+### `notification_preferences`
+
+Одна запись на пользователя. Содержит основной канал и флаги категорий уведомлений.
+
+### `teams` и `team_members`
+
+В `teams` добавлены `max_members`, `max_substitutes` и `roster_locked_at`. В `team_members` добавлена enum-роль состава.

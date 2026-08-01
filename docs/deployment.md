@@ -23,7 +23,7 @@ docker compose up --build -d
 docker compose --profile bots up --build -d
 ```
 
-## Миграции v0.2
+## Миграции v0.3
 
 ```bash
 docker compose exec api alembic upgrade head
@@ -38,7 +38,7 @@ docker compose exec api alembic current
 Ожидаемая ревизия:
 
 ```text
-0002_competition_formats
+0003_identity_and_teams
 ```
 
 ## Публичные страницы
@@ -72,7 +72,7 @@ curl http://localhost/metrics
 - проверьте права Discord-бота до включения match rooms;
 - выполните миграции до переключения трафика.
 
-## Обновление с v0.1
+## Обновление с предыдущей версии
 
 ```bash
 git pull
@@ -81,4 +81,14 @@ docker compose run --rm api alembic upgrade head
 docker compose up -d
 ```
 
-Миграция добавляет новые поля без удаления данных v0.1.
+Миграции добавляют новые поля без удаления существующих турнирных данных.
+
+## Секрет интеграции ботов
+
+Сгенерируйте отдельное значение:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Запишите его как `BOT_SERVICE_TOKEN` во всех сервисах API, Telegram и Discord. `LINK_CODE_TTL_SECONDS` по умолчанию равен `600`. Redis обязателен для production linking, поскольку гарантирует TTL и атомарный `GETDEL`.

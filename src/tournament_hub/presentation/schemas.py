@@ -5,9 +5,13 @@ from pydantic import BaseModel, Field, model_validator
 
 from tournament_hub.domain.enums import (
     BracketStage,
+    IdentityPlatform,
+    InvitationStatus,
     MatchStatus,
+    NotificationChannel,
     RegistrationStatus,
     SeasonStatus,
+    TeamMemberRole,
     TournamentFormat,
     TournamentStatus,
     UserRole,
@@ -38,10 +42,63 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
 
 
+class UserIdentityRead(BaseModel):
+    id: UUID
+    user_id: UUID
+    platform: IdentityPlatform
+    external_id: str
+    username: str | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class LinkCodeIssue(BaseModel):
+    source_platform: IdentityPlatform
+    target_platform: IdentityPlatform
+
+
+class LinkCodeResponse(BaseModel):
+    code: str
+    expires_in: int
+    target_platform: IdentityPlatform
+
+
+class LinkCodeConfirm(BaseModel):
+    code: str = Field(min_length=8, max_length=12)
+    platform: IdentityPlatform
+    external_id: str = Field(min_length=1, max_length=128)
+    username: str | None = Field(default=None, max_length=128)
+
+
+class LinkCodeConfirmed(BaseModel):
+    user_id: UUID
+    identity: UserIdentityRead
+
+
+class IntegrationIdentity(BaseModel):
+    platform: IdentityPlatform
+    external_id: str = Field(min_length=1, max_length=128)
+    username: str | None = Field(default=None, max_length=128)
+    display_name: str = Field(min_length=2, max_length=80)
+
+
+class IntegrationLinkCodeIssue(IntegrationIdentity):
+    target_platform: IdentityPlatform
+
+
+class IntegrationUnlink(BaseModel):
+    source_platform: IdentityPlatform
+    source_external_id: str = Field(min_length=1, max_length=128)
+    target_platform: IdentityPlatform
+
+
 class TeamCreate(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     tag: str = Field(min_length=2, max_length=12, pattern=r"^[A-Za-z0-9_-]+$")
     captain_id: UUID
+    max_members: int = Field(default=5, ge=1, le=20)
+    max_substitutes: int = Field(default=2, ge=0, le=10)
 
 
 class TeamRead(BaseModel):
@@ -50,8 +107,64 @@ class TeamRead(BaseModel):
     tag: str
     captain_id: UUID
     rating: int
+    max_members: int
+    max_substitutes: int
+    roster_locked_at: datetime | None
 
     model_config = {"from_attributes": True}
+
+
+class TeamMemberRead(BaseModel):
+    id: UUID
+    team_id: UUID
+    user_id: UUID
+    role: TeamMemberRole
+    is_substitute: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class TeamInvitationCreate(BaseModel):
+    invited_user_id: UUID
+    role: TeamMemberRole = TeamMemberRole.PLAYER
+    expires_in_hours: int = Field(default=72, ge=1, le=168)
+
+
+class TeamInvitationRead(BaseModel):
+    id: UUID
+    token: str
+    team_id: UUID
+    invited_user_id: UUID
+    created_by_id: UUID
+    role: TeamMemberRole
+    status: InvitationStatus
+    expires_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class RosterLockUpdate(BaseModel):
+    locked_at: datetime | None
+
+
+class NotificationPreferenceRead(BaseModel):
+    user_id: UUID
+    channel: NotificationChannel
+    team_updates: bool
+    tournament_updates: bool
+    match_reminders: bool
+    dispute_updates: bool
+
+    model_config = {"from_attributes": True}
+
+
+class NotificationPreferenceUpdate(BaseModel):
+    channel: NotificationChannel | None = None
+    team_updates: bool | None = None
+    tournament_updates: bool | None = None
+    match_reminders: bool | None = None
+    dispute_updates: bool | None = None
 
 
 class TournamentCreate(BaseModel):

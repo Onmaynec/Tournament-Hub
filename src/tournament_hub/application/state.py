@@ -1,7 +1,6 @@
 from tournament_hub.domain.enums import TournamentStatus
 from tournament_hub.domain.exceptions import InvalidTournamentState
 
-
 _ALLOWED: dict[TournamentStatus, set[TournamentStatus]] = {
     TournamentStatus.DRAFT: {TournamentStatus.REGISTRATION_OPEN, TournamentStatus.CANCELLED},
     TournamentStatus.REGISTRATION_OPEN: {

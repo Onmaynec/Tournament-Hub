@@ -36,3 +36,23 @@ class ResultConflict(TournamentHubError):
 
 class DisputeAlreadyOpen(TournamentHubError):
     pass
+
+
+class InvalidLinkCode(TournamentHubError):
+    pass
+
+
+class IdentityAlreadyLinked(TournamentHubError):
+    pass
+
+
+class TeamRosterLocked(TournamentHubError):
+    pass
+
+
+class TeamRosterFull(TournamentHubError):
+    pass
+
+
+class InvitationUnavailable(TournamentHubError):
+    pass

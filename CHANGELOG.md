@@ -2,6 +2,34 @@
 
 Все значимые изменения Tournament Hub фиксируются в этом файле.
 
+## [0.3.0] - 2026-08-01
+
+### Added
+
+- 🔗 одноразовые коды привязки Telegram и Discord с TTL 10 минут;
+- 👤 единый список `UserIdentity`;
+- 🤖 Telegram и Discord команды профиля, linking и unlinking;
+- 👥 приглашения в команды с токеном и сроком действия;
+- 🎖️ роли капитана, заместителя, игрока и запасного;
+- 🔒 roster lock и отдельные лимиты состава;
+- 🔔 пользовательские настройки уведомлений;
+- 📜 audit log для identity и team operations;
+- 🗃️ миграция `0003_identity_and_teams`;
+- 🧪 тесты linking и roster policy — всего 24 теста.
+
+### Fixed
+
+- сортировка импортов и unused variable, найденные Ruff в CI v0.2;
+- удалённый TypeScript `moduleResolution=node10`;
+- frontend Docker теперь использует корректный SPA Nginx config;
+- сервис кодов поддерживает Redis `GETDEL` и fallback-хранилище для разработки.
+
+### Changed
+
+- версия API, Python-пакета и frontend повышена до `0.3.0`;
+- создание команды автоматически добавляет капитана в ростер;
+- команды ботов используют отдельный `BOT_SERVICE_TOKEN`.
+
 ## [0.2.0] - 2026-08-01
 
 ### Added

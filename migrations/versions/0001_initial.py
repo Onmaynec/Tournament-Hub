@@ -2,8 +2,8 @@
 
 from alembic import op
 
-from tournament_hub.infrastructure.database import Base
 from tournament_hub.infrastructure import models  # noqa: F401
+from tournament_hub.infrastructure.database import Base
 
 revision = "0001_initial"
 down_revision = None

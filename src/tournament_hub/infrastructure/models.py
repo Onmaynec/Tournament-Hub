@@ -3,14 +3,18 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from tournament_hub.domain.enums import (
     BracketStage,
+    IdentityPlatform,
+    InvitationStatus,
     MatchStatus,
+    NotificationChannel,
     RegistrationStatus,
     SeasonStatus,
+    TeamMemberRole,
     TournamentFormat,
     TournamentStatus,
     UserRole,
@@ -39,12 +43,30 @@ class User(Base, TimestampMixin):
 
 class UserIdentity(Base, TimestampMixin):
     __tablename__ = "user_identities"
-    __table_args__ = (UniqueConstraint("platform", "external_id"),)
+    __table_args__ = (
+        UniqueConstraint("platform", "external_id"),
+        UniqueConstraint("user_id", "platform"),
+    )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    platform: Mapped[str] = mapped_column(String(20))
+    platform: Mapped[IdentityPlatform] = mapped_column(Enum(IdentityPlatform), index=True)
     external_id: Mapped[str] = mapped_column(String(128))
     username: Mapped[str | None] = mapped_column(String(128))
+
+
+class NotificationPreference(Base, TimestampMixin):
+    __tablename__ = "notification_preferences"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    channel: Mapped[NotificationChannel] = mapped_column(
+        Enum(NotificationChannel), default=NotificationChannel.TELEGRAM
+    )
+    team_updates: Mapped[bool] = mapped_column(Boolean, default=True)
+    tournament_updates: Mapped[bool] = mapped_column(Boolean, default=True)
+    match_reminders: Mapped[bool] = mapped_column(Boolean, default=True)
+    dispute_updates: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 class Team(Base, TimestampMixin):
@@ -54,6 +76,9 @@ class Team(Base, TimestampMixin):
     tag: Mapped[str] = mapped_column(String(12), unique=True)
     captain_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     rating: Mapped[int] = mapped_column(Integer, default=1000)
+    max_members: Mapped[int] = mapped_column(Integer, default=5)
+    max_substitutes: Mapped[int] = mapped_column(Integer, default=2)
+    roster_locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     members: Mapped[list[TeamMember]] = relationship(
         back_populates="team", cascade="all, delete-orphan"
     )
@@ -65,8 +90,28 @@ class TeamMember(Base, TimestampMixin):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     team_id: Mapped[UUID] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    is_substitute: Mapped[bool] = mapped_column(default=False)
+    role: Mapped[TeamMemberRole] = mapped_column(
+        Enum(TeamMemberRole), default=TeamMemberRole.PLAYER, index=True
+    )
+    is_substitute: Mapped[bool] = mapped_column(Boolean, default=False)
     team: Mapped[Team] = relationship(back_populates="members")
+
+
+class TeamInvitation(Base, TimestampMixin):
+    __tablename__ = "team_invitations"
+    __table_args__ = (Index("ix_team_invitations_team_status", "team_id", "status"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    team_id: Mapped[UUID] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    invited_user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    created_by_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    role: Mapped[TeamMemberRole] = mapped_column(Enum(TeamMemberRole))
+    status: Mapped[InvitationStatus] = mapped_column(
+        Enum(InvitationStatus), default=InvitationStatus.PENDING, index=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
 class Season(Base, TimestampMixin):
@@ -120,7 +165,7 @@ class Registration(Base, TimestampMixin):
     status: Mapped[RegistrationStatus] = mapped_column(
         Enum(RegistrationStatus), default=RegistrationStatus.SUBMITTED, index=True
     )
-    checked_in: Mapped[bool] = mapped_column(default=False)
+    checked_in: Mapped[bool] = mapped_column(Boolean, default=False)
     seed: Mapped[int | None] = mapped_column(Integer)
     tournament: Mapped[Tournament] = relationship(back_populates="registrations")
 

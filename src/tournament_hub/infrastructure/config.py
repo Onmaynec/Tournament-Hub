@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     discord_client_id: str = ""
     discord_client_secret: str = ""
     discord_redirect_uri: str = "http://localhost/api/v1/auth/discord/callback"
+    bot_service_token: str = "development-bot-service-token"
+    link_code_ttl_seconds: int = 600
     cors_origins: str = "http://localhost,http://localhost:5173"
     log_level: str = "INFO"
 
