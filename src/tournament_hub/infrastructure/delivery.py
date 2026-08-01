@@ -31,8 +31,8 @@ class NotificationQueue:
     async def push(self, envelope: DeliveryEnvelope) -> None:
         await self.redis.rpush(self.name, envelope.dumps())
 
-    async def pop(self, timeout: int = 5) -> DeliveryEnvelope | None:
-        item = await self.redis.blpop(self.name, timeout=timeout)
+    async def pop(self, block_seconds: int = 5) -> DeliveryEnvelope | None:
+        item = await self.redis.blpop(self.name, timeout=block_seconds)
         if not item:
             return None
         _, raw = item
