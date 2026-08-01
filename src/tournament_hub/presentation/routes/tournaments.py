@@ -221,6 +221,7 @@ async def generate_bracket(
             number=node.number,
             round_number=node.round_number,
             bracket_stage=node.bracket_stage,
+            series_format=tournament.default_series_format,
             participant_a_id=node.slot_a,
             participant_b_id=node.slot_b,
             next_match_number=node.next_match_number,
