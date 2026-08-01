@@ -6,12 +6,15 @@ on:
       - agent/tournament-hub-v0.4-discord-automation
     paths:
       - ".github/workflows/apply-v0.4-patch.yml"
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: write
 
 jobs:
   apply:
+    if: github.event_name == 'push' || github.head_ref == 'agent/tournament-hub-v0.4-discord-automation'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
