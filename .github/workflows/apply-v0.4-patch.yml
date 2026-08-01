@@ -14,6 +14,7 @@ permissions:
 
 jobs:
   apply:
+    # Runs once, commits the real release tree, then deletes this workflow.
     if: github.event_name == 'push' || github.head_ref == 'agent/tournament-hub-v0.4-discord-automation'
     runs-on: ubuntu-latest
     steps:
