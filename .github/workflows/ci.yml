@@ -5,33 +5,7 @@ on:
     branches: [main]
   pull_request:
 
-permissions:
-  contents: write
-
 jobs:
-  apply-ruff-fixes:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref }}
-      - name: Apply one-time v0.4 formatting
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ ! -f scripts/fix_v04_ruff.py ]]; then
-            echo "No formatting script remains"
-            exit 0
-          fi
-          python scripts/fix_v04_ruff.py
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apps/discord_bot/main.py src/tournament_hub/infrastructure/delivery.py
-          git rm scripts/fix_v04_ruff.py
-          git commit -m "Format v0.4 static typing fixes"
-          git push origin HEAD:${{ github.head_ref }}
-
   backend:
     runs-on: ubuntu-latest
     env:
