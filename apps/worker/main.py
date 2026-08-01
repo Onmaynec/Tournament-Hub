@@ -93,7 +93,7 @@ async def run_worker() -> None:
                 ex=120,
             )
             queue_depth.set(await redis.llen(settings.delivery_queue_name))
-            envelope = await queue.pop(timeout=settings.delivery_poll_seconds)
+            envelope = await queue.pop(block_seconds=settings.delivery_poll_seconds)
             if envelope is None:
                 envelope = await _due_envelope()
             if envelope is not None:
