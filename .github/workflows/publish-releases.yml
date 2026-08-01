@@ -1,0 +1,134 @@
+name: Publish historical releases
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/publish-releases.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Tags, releases and branch cleanup
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout complete history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create version tags
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          ensure_tag() {
+            local tag="$1"
+            local sha="$2"
+            local message="$3"
+
+            if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
+              echo "Tag ${tag} already exists"
+              return
+            fi
+
+            git tag -a "${tag}" "${sha}" -m "${message}"
+            git push origin "refs/tags/${tag}"
+          }
+
+          ensure_tag "v0.1.0" "196cfb2891b636083d0cc99f0857a50fedcf4c1e" "Tournament Hub v0.1.0"
+          ensure_tag "v0.2.0" "a6f5f07a8c41a8c3ef06511157cbfcb7561190a8" "Tournament Hub v0.2.0"
+          ensure_tag "v0.3.0" "${GITHUB_SHA}" "Tournament Hub v0.3.0"
+
+      - name: Publish GitHub Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          if ! gh release view "v0.1.0" >/dev/null 2>&1; then
+            cat > /tmp/v0.1.0.md <<'EOF'
+          ## 🏆 Первый MVP Tournament Hub
+
+          - FastAPI REST API и WebSocket;
+          - PostgreSQL, SQLAlchemy 2.0, Alembic и Redis;
+          - Single Elimination с BYE;
+          - отправка результатов, споры и ELO;
+          - Telegram- и Discord-боты;
+          - React/Vite-панель;
+          - Docker Compose, Nginx и GitHub Actions;
+          - русскоязычная документация.
+
+          Полная история изменений находится в `CHANGELOG.md`.
+          EOF
+            gh release create "v0.1.0" \
+              --title "Tournament Hub v0.1.0 — MVP" \
+              --notes-file /tmp/v0.1.0.md
+          fi
+
+          if ! gh release view "v0.2.0" >/dev/null 2>&1; then
+            cat > /tmp/v0.2.0.md <<'EOF'
+          ## 🧩 Турнирные форматы и сезоны
+
+          - Double Elimination с Winners/Losers Bracket;
+          - Grand Final и Reset Final;
+          - Round Robin и standings;
+          - ничьи и расширенный ELO;
+          - сезоны и история рейтинга;
+          - экспорт CSV, JSON и XLSX;
+          - публичная страница турнира;
+          - визуальная интерактивная сетка;
+          - новые команды Telegram и Discord.
+
+          Полная история изменений находится в `CHANGELOG.md`.
+          EOF
+            gh release create "v0.2.0" \
+              --title "Tournament Hub v0.2.0 — Competition Formats" \
+              --notes-file /tmp/v0.2.0.md
+          fi
+
+          if ! gh release view "v0.3.0" >/dev/null 2>&1; then
+            cat > /tmp/v0.3.0.md <<'EOF'
+          ## 🔗 Единый аккаунт и команды
+
+          - безопасная привязка Telegram и Discord;
+          - одноразовые link-коды с TTL и Redis GETDEL;
+          - единый профиль пользователя;
+          - приглашения в команды;
+          - роли captain, deputy, player и substitute;
+          - ограничения состава и roster lock;
+          - настройки уведомлений;
+          - audit log критичных действий;
+          - полностью зелёный CI: Ruff, mypy, pytest, TypeScript и Docker.
+
+          Полная история изменений находится в `CHANGELOG.md`.
+          EOF
+            gh release create "v0.3.0" \
+              --title "Tournament Hub v0.3.0 — Identity & Teams" \
+              --notes-file /tmp/v0.3.0.md \
+              --latest
+          fi
+
+      - name: Delete merged agent branches
+        shell: bash
+        run: |
+          set -euo pipefail
+          branches=(
+            "agent/initial-tournament-hub-mvp"
+            "agent/tournament-hub-v0.2-competition-formats"
+            "agent/tournament-hub-v0.3-identity-teams"
+          )
+
+          for branch in "${branches[@]}"; do
+            if git ls-remote --exit-code --heads origin "${branch}" >/dev/null 2>&1; then
+              git push origin --delete "${branch}"
+            else
+              echo "Branch ${branch} is already absent"
+            fi
+          done
