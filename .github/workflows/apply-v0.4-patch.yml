@@ -30,8 +30,8 @@ jobs:
           cat .release/v0.4.part-* | base64 -d | gzip -d > /tmp/v0.4.patch
           test "$(wc -c < /tmp/v0.4.patch)" -eq 177225
           echo "54cf634c59d40b50aa5f50288993dbfdac0e740f338ed135d8a15282bcb3e70d  /tmp/v0.4.patch" | sha256sum --check
-          git apply --check /tmp/v0.4.patch
-          git apply --index --whitespace=fix /tmp/v0.4.patch
+          git apply --check --exclude=README.md --exclude=CHANGELOG.md /tmp/v0.4.patch
+          git apply --index --whitespace=fix --exclude=README.md --exclude=CHANGELOG.md /tmp/v0.4.patch
           git rm -r .release
           git rm .github/workflows/apply-v0.4-patch.yml
           git config user.name "github-actions[bot]"
