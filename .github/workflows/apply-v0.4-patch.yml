@@ -1,0 +1,36 @@
+name: Apply Tournament Hub v0.4 patch
+
+on:
+  push:
+    branches:
+      - agent/tournament-hub-v0.4-discord-automation
+    paths:
+      - ".github/workflows/apply-v0.4-patch.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: agent/tournament-hub-v0.4-discord-automation
+          fetch-depth: 0
+
+      - name: Reconstruct and apply patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat .release/v0.4.part-* | base64 -d | gzip -d > /tmp/v0.4.patch
+          test "$(wc -c < /tmp/v0.4.patch)" -eq 177225
+          echo "54cf634c59d40b50aa5f50288993dbfdac0e740f338ed135d8a15282bcb3e70d  /tmp/v0.4.patch" | sha256sum --check
+          git apply --check /tmp/v0.4.patch
+          git apply --index --whitespace=fix /tmp/v0.4.patch
+          git rm -r .release
+          git rm .github/workflows/apply-v0.4-patch.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add Tournament Hub v0.4 Discord automation"
+          git push origin HEAD:agent/tournament-hub-v0.4-discord-automation
