@@ -230,7 +230,8 @@ def round_robin_pairs(participant_ids: list[UUID]) -> list[list[tuple[UUID, UUID
     """Create a circle-method schedule. ``None`` represents a bye."""
     if len(participant_ids) < 2:
         raise ValueError("At least two participants are required")
-    players: list[UUID | None] = participant_ids.copy()
+    players: list[UUID | None] = []
+    players.extend(participant_ids)
     if len(players) % 2:
         players.append(None)
     rounds: list[list[tuple[UUID, UUID | None]]] = []

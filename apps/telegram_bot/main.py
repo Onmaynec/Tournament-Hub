@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from collections.abc import Mapping
 from uuid import UUID
 
 import httpx
@@ -34,7 +35,7 @@ async def api_get(path: str) -> object:
         return response.json()
 
 
-async def api_post(path: str, payload: dict[str, object]) -> object:
+async def api_post(path: str, payload: Mapping[str, object]) -> object:
     async with httpx.AsyncClient(timeout=10) as client:
         response = await client.post(
             f"{settings.api_base_url}{path}",
@@ -102,13 +103,13 @@ async def link_account(message: Message, command: CommandObject) -> None:
         return
     argument = (command.args or "discord").strip()
     if len(argument.replace("-", "")) == 8 and argument.lower() != "discord":
-        payload = {
+        confirm_payload = {
             "code": argument,
             "platform": "telegram",
             "external_id": str(message.from_user.id),
             "username": message.from_user.username,
         }
-        data = await api_post("/integrations/link-codes/confirm", payload)
+        data = await api_post("/integrations/link-codes/confirm", confirm_payload)
         if isinstance(data, dict):
             await message.answer("✅ Telegram успешно привязан к единому аккаунту.")
         return
@@ -117,8 +118,8 @@ async def link_account(message: Message, command: CommandObject) -> None:
             "Поддерживается: <code>/link discord</code> или <code>/link КОД</code>."
         )
         return
-    payload = identity_payload(message.from_user) | {"target_platform": "discord"}
-    data = await api_post("/integrations/link-codes", payload)
+    issue_payload = identity_payload(message.from_user) | {"target_platform": "discord"}
+    data = await api_post("/integrations/link-codes", issue_payload)
     if not isinstance(data, dict):
         await message.answer("Не удалось создать код привязки.")
         return
