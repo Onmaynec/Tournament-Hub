@@ -82,3 +82,38 @@ class NotificationChannel(StrEnum):
     DISCORD = "discord"
     EMAIL = "email"
     NONE = "none"
+
+
+class NotificationEventType(StrEnum):
+    TEAM_UPDATE = "team_update"
+    TOURNAMENT_UPDATE = "tournament_update"
+    MATCH_REMINDER = "match_reminder"
+    DISPUTE_UPDATE = "dispute_update"
+    DISCORD_AUTOMATION = "discord_automation"
+
+
+class DeliveryStatus(StrEnum):
+    PENDING = "pending"
+    PROCESSING = "processing"
+    RETRY = "retry"
+    DELIVERED = "delivered"
+    DEAD = "dead"
+
+
+class DiscordRoomStatus(StrEnum):
+    PENDING = "pending"
+    ACTIVE = "active"
+    ARCHIVED = "archived"
+    FAILED = "failed"
+
+
+class WizardKind(StrEnum):
+    TEAM = "team"
+    TOURNAMENT = "tournament"
+
+
+class WizardStatus(StrEnum):
+    ACTIVE = "active"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"

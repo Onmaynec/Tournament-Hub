@@ -18,10 +18,13 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from tournament_hub.domain.enums import (
     BracketStage,
+    DeliveryStatus,
+    DiscordRoomStatus,
     IdentityPlatform,
     InvitationStatus,
     MatchStatus,
     NotificationChannel,
+    NotificationEventType,
     RegistrationStatus,
     SeasonStatus,
     TeamMemberRole,
@@ -267,3 +270,69 @@ class AuditLog(Base):
     )
     action: Mapped[str] = mapped_column(String(80), index=True)
     details: Mapped[str] = mapped_column(Text, default="{}")
+
+class RefreshSession(Base, TimestampMixin):
+    __tablename__ = "refresh_sessions"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    user_agent: Mapped[str | None] = mapped_column(String(255))
+    ip_address: Mapped[str | None] = mapped_column(String(64))
+
+
+class DiscordGuildConfig(Base, TimestampMixin):
+    __tablename__ = "discord_guild_configs"
+    __table_args__ = (UniqueConstraint("tournament_id"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tournament_id: Mapped[UUID] = mapped_column(
+        ForeignKey("tournaments.id", ondelete="CASCADE"), index=True
+    )
+    guild_id: Mapped[str] = mapped_column(String(32), index=True)
+    category_id: Mapped[str | None] = mapped_column(String(32))
+    participant_role_id: Mapped[str | None] = mapped_column(String(32))
+    referee_role_id: Mapped[str | None] = mapped_column(String(32))
+    finalist_role_id: Mapped[str | None] = mapped_column(String(32))
+    champion_role_id: Mapped[str | None] = mapped_column(String(32))
+    archive_mode: Mapped[str] = mapped_column(String(24), default="archive")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class DiscordMatchRoom(Base, TimestampMixin):
+    __tablename__ = "discord_match_rooms"
+    __table_args__ = (UniqueConstraint("match_id"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    match_id: Mapped[UUID] = mapped_column(
+        ForeignKey("matches.id", ondelete="CASCADE"), index=True
+    )
+    guild_id: Mapped[str] = mapped_column(String(32), index=True)
+    category_id: Mapped[str | None] = mapped_column(String(32))
+    channel_id: Mapped[str | None] = mapped_column(String(32), unique=True)
+    status: Mapped[DiscordRoomStatus] = mapped_column(
+        Enum(DiscordRoomStatus), default=DiscordRoomStatus.PENDING, index=True
+    )
+    last_error: Mapped[str | None] = mapped_column(Text)
+
+
+class NotificationOutbox(Base, TimestampMixin):
+    __tablename__ = "notification_outbox"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    channel: Mapped[NotificationChannel] = mapped_column(Enum(NotificationChannel), index=True)
+    event_type: Mapped[NotificationEventType] = mapped_column(
+        Enum(NotificationEventType), index=True
+    )
+    payload: Mapped[str] = mapped_column(Text, default="{}")
+    idempotency_key: Mapped[str] = mapped_column(String(160), unique=True, index=True)
+    status: Mapped[DeliveryStatus] = mapped_column(
+        Enum(DeliveryStatus), default=DeliveryStatus.PENDING, index=True
+    )
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

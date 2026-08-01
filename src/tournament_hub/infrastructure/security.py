@@ -9,16 +9,25 @@ from tournament_hub.infrastructure.config import get_settings
 settings = get_settings()
 
 
-def create_access_token(subject: UUID, role: str) -> str:
+def _create_token(subject: UUID, role: str, token_type: str, expires: timedelta) -> str:
     now = datetime.now(UTC)
     payload: dict[str, Any] = {
         "sub": str(subject),
         "role": role,
-        "type": "access",
+        "type": token_type,
         "iat": now,
-        "exp": now + timedelta(minutes=settings.jwt_access_minutes),
+        "exp": now + expires,
     }
     return jwt.encode(payload, settings.app_secret_key, algorithm=settings.jwt_algorithm)
+
+
+def create_access_token(subject: UUID, role: str) -> str:
+    return _create_token(
+        subject,
+        role,
+        "access",
+        timedelta(minutes=settings.jwt_access_minutes),
+    )
 
 
 def decode_access_token(token: str) -> dict[str, Any]:

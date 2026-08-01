@@ -279,3 +279,111 @@ class PublicTournamentRead(TournamentRead):
     registrations: int
     matches: list[MatchRead]
     standings: list[StandingRead]
+
+
+class DiscordGuildConfigUpsert(BaseModel):
+    guild_id: str = Field(min_length=5, max_length=32)
+    category_id: str | None = Field(default=None, max_length=32)
+    participant_role_id: str | None = Field(default=None, max_length=32)
+    referee_role_id: str | None = Field(default=None, max_length=32)
+    finalist_role_id: str | None = Field(default=None, max_length=32)
+    champion_role_id: str | None = Field(default=None, max_length=32)
+    archive_mode: str = Field(default="archive", pattern=r"^(archive|delete|keep)$")
+    enabled: bool = True
+
+
+class DiscordGuildConfigRead(DiscordGuildConfigUpsert):
+    id: UUID
+    tournament_id: UUID
+
+    model_config = {"from_attributes": True}
+
+
+class DiscordRoomRegistration(BaseModel):
+    guild_id: str = Field(min_length=5, max_length=32)
+    category_id: str | None = Field(default=None, max_length=32)
+    channel_id: str | None = Field(default=None, max_length=32)
+    status: str = Field(pattern=r"^(pending|active|archived|failed)$")
+    last_error: str | None = Field(default=None, max_length=2000)
+
+
+class DiscordRoomPlan(BaseModel):
+    match_id: UUID
+    tournament_id: UUID
+    tournament_name: str
+    match_number: int
+    channel_name: str
+    guild_id: str
+    category_id: str | None
+    archive_mode: str
+    participant_a_name: str | None
+    participant_b_name: str | None
+    participant_discord_ids: list[str]
+    referee_discord_ids: list[str]
+    existing_channel_id: str | None
+
+
+class DiscordRolePlanRead(BaseModel):
+    tournament_id: UUID
+    guild_id: str
+    participant_role_id: str | None
+    referee_role_id: str | None
+    finalist_role_id: str | None
+    champion_role_id: str | None
+    participants: list[str]
+    judges: list[str]
+    finalists: list[str]
+    champions: list[str]
+
+
+class DeliveryEventCreate(BaseModel):
+    user_id: UUID | None = None
+    channel: NotificationChannel
+    event_type: str
+    subject: str = Field(min_length=1, max_length=160)
+    version: str = Field(default="1", max_length=32)
+    payload: dict[str, object] = Field(default_factory=dict)
+
+
+class DeliveryEventRead(BaseModel):
+    id: UUID
+    user_id: UUID | None
+    channel: NotificationChannel
+    event_type: str
+    idempotency_key: str
+    status: str
+    attempts: int
+    next_attempt_at: datetime | None
+    last_error: str | None
+    delivered_at: datetime | None
+
+    model_config = {"from_attributes": True}
+
+
+class IntegrationTeamCreate(BaseModel):
+    platform: IdentityPlatform
+    external_id: str = Field(min_length=1, max_length=128)
+    username: str | None = Field(default=None, max_length=128)
+    display_name: str = Field(min_length=2, max_length=80)
+    name: str = Field(min_length=2, max_length=100)
+    tag: str = Field(min_length=2, max_length=12, pattern=r"^[A-Za-z0-9_-]+$")
+    max_members: int = Field(default=5, ge=1, le=20)
+    max_substitutes: int = Field(default=2, ge=0, le=10)
+
+
+class IntegrationTournamentCreate(BaseModel):
+    platform: IdentityPlatform
+    external_id: str = Field(min_length=1, max_length=128)
+    username: str | None = Field(default=None, max_length=128)
+    display_name: str = Field(min_length=2, max_length=80)
+    name: str = Field(min_length=3, max_length=160)
+    slug: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    game: str = Field(min_length=2, max_length=80)
+    format: TournamentFormat = TournamentFormat.SINGLE_ELIMINATION
+    max_participants: int = Field(default=16, ge=2, le=1024)
+    description: str = Field(default="", max_length=4000)
+
+
+class AuthSessionRead(BaseModel):
+    user: UserRead
+    identities: list[UserIdentityRead]

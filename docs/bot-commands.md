@@ -43,3 +43,26 @@
 - удалить последний способ входа нельзя;
 - UUID турнира проверяется до API-запроса;
 - Discord-ответы с персональными данными используют `ephemeral=True`.
+
+## Команды v0.4
+
+### Telegram FSM
+
+| Команда | Назначение |
+|---|---|
+| `/team_create` | пошагово создать команду |
+| `/tournament_create` | пошагово создать турнир с проверкой organizer role |
+| `/cancel` | отменить и удалить FSM state |
+
+FSM state и data хранятся в Redis с TTL 20 минут. Финальный запрос проходит через общие Pydantic-схемы API.
+
+### Discord Automation
+
+| Команда | Назначение |
+|---|---|
+| `/discord_configure tournament_id:` | создать категорию и четыре турнирные роли |
+| `/discord_sync tournament_id:` | поставить комнаты и роли в Redis-очередь |
+| `/team_create` | открыть Discord Modal команды |
+| `/tournament_create tournament_format:` | выбрать формат и открыть Modal турнира |
+
+Административные команды используют `Manage Guild`. Личные ответы и ошибки отправляются ephemeral.

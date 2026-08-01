@@ -17,6 +17,7 @@ from tournament_hub.domain.enums import (
 )
 from tournament_hub.infrastructure.database import Base, SessionFactory, engine
 from tournament_hub.infrastructure.models import (
+    DiscordGuildConfig,
     Match,
     NotificationPreference,
     Registration,
@@ -96,7 +97,7 @@ async def seed() -> None:
         tournament = Tournament(
             name="Tournament Hub Demo League",
             slug="tournament-hub-demo-league",
-            description="Демонстрационный Round Robin турнир версии 0.3.",
+            description="Демонстрационный Round Robin турнир версии 0.4.",
             game="Counter-Strike 2",
             format=TournamentFormat.ROUND_ROBIN,
             status=TournamentStatus.BRACKET_READY,
@@ -106,6 +107,14 @@ async def seed() -> None:
         )
         session.add(tournament)
         await session.flush()
+        session.add(
+            DiscordGuildConfig(
+                tournament_id=tournament.id,
+                guild_id="000000000000000001",
+                archive_mode="archive",
+                enabled=False,
+            )
+        )
 
         generator = BracketGenerator()
         seeded = generator.seed(

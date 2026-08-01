@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
+from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,8 +13,15 @@ from tournament_hub.application.matches import (
 from tournament_hub.application.standings import StandingMatch, StandingsService
 from tournament_hub.application.state import ensure_transition
 from tournament_hub.domain.enums import MatchStatus, RegistrationStatus, TournamentStatus
+from tournament_hub.infrastructure.config import get_settings
 from tournament_hub.infrastructure.database import get_session
-from tournament_hub.infrastructure.models import Match, Registration, Team, Tournament
+from tournament_hub.infrastructure.models import (
+    DiscordGuildConfig,
+    Match,
+    Registration,
+    Team,
+    Tournament,
+)
 from tournament_hub.presentation.dependencies import (
     current_claims,
     organizer_claims,
@@ -31,6 +39,7 @@ from tournament_hub.presentation.schemas import (
 )
 
 router = APIRouter(prefix="/api/v1")
+settings = get_settings()
 
 
 @router.get("/tournaments", response_model=list[TournamentRead])
@@ -240,6 +249,29 @@ async def generate_bracket(
         "bracket.generated",
         {"matches": len(result), "format": tournament.format},
     )
+    discord_config = await session.scalar(
+        select(DiscordGuildConfig.id).where(
+            DiscordGuildConfig.tournament_id == tournament_id,
+            DiscordGuildConfig.enabled.is_(True),
+        )
+    )
+    if discord_config is not None:
+        redis = Redis.from_url(settings.redis_url, decode_responses=True)
+        try:
+            for match in result:
+                if match.participant_a_id is not None and match.participant_b_id is not None:
+                    await redis.rpush(
+                        settings.discord_automation_queue_name,
+                        '{"action":"create_room","match_id":"' + str(match.id) + '"}',
+                    )
+            await redis.rpush(
+                settings.discord_automation_queue_name,
+                '{"action":"sync_roles","tournament_id":"' + str(tournament_id) + '"}',
+            )
+        except Exception:
+            pass
+        finally:
+            await redis.aclose()
     return result
 
 

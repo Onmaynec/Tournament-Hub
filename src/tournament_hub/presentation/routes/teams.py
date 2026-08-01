@@ -7,8 +7,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tournament_hub.application.audit import add_audit_log
+from tournament_hub.application.notifications import enqueue_notification
 from tournament_hub.application.teams import RosterMember, TeamRosterPolicy
-from tournament_hub.domain.enums import InvitationStatus, TeamMemberRole
+from tournament_hub.domain.enums import (
+    InvitationStatus,
+    NotificationChannel,
+    NotificationEventType,
+    TeamMemberRole,
+)
 from tournament_hub.domain.exceptions import TeamRosterFull, TeamRosterLocked
 from tournament_hub.infrastructure.database import get_session
 from tournament_hub.infrastructure.models import Team, TeamInvitation, TeamMember, User
@@ -171,6 +177,19 @@ async def create_invitation(
         expires_at=datetime.now(UTC) + timedelta(hours=payload.expires_in_hours),
     )
     session.add(invitation)
+    await enqueue_notification(
+        session,
+        user_id=payload.invited_user_id,
+        channel=NotificationChannel.DISCORD,
+        event_type=NotificationEventType.TEAM_UPDATE,
+        subject=f"team-invitation:{invitation.id}",
+        payload={
+            "subject": "Приглашение в команду",
+            "message": f"👥 Вас пригласили в команду {team.name} [{team.tag}]",
+            "team_id": str(team.id),
+            "invitation_token": invitation.token,
+        },
+    )
     add_audit_log(
         session,
         action="team.invitation.created",
