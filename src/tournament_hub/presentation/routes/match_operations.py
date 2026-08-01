@@ -360,6 +360,7 @@ async def schedule_match(
         check_in_window_minutes=payload.check_in_window_minutes,
         check_in_grace_minutes=payload.check_in_grace_minutes,
     )
+    assert match.scheduled_at is not None
     add_audit_log(
         session,
         action="match.scheduled",
@@ -608,15 +609,17 @@ async def submit_map_result(
     )
     match_map.status = MatchMapStatus.COMPLETED
     await session.flush()
-    winners = list(
-        await session.scalars(
+    winners = [
+        winner_id
+        for winner_id in await session.scalars(
             select(MatchMap.winner_id).where(
                 MatchMap.match_id == match_id,
                 MatchMap.status == MatchMapStatus.COMPLETED,
                 MatchMap.winner_id.is_not(None),
             )
         )
-    )
+        if winner_id is not None
+    ]
     match.score_a, match.score_b = series_score(
         match.participant_a_id,
         match.participant_b_id,
@@ -973,8 +976,16 @@ async def tournament_calendar(
                 number=match.number,
                 scheduled_at=match.scheduled_at,
                 series_format=match.series_format,
-                participant_a=names.get(match.participant_a_id, "TBD"),
-                participant_b=names.get(match.participant_b_id, "TBD"),
+                participant_a=(
+                    names.get(match.participant_a_id, "TBD")
+                    if match.participant_a_id is not None
+                    else "TBD"
+                ),
+                participant_b=(
+                    names.get(match.participant_b_id, "TBD")
+                    if match.participant_b_id is not None
+                    else "TBD"
+                ),
                 public_url=public_url,
             )
             for match in matches
