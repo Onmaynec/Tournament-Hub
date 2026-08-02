@@ -15,6 +15,7 @@ from tournament_hub.domain.enums import (
     MatchStatus,
     NotificationChannel,
     NotificationEventType,
+    SeriesFormat,
     TournamentFormat,
 )
 from tournament_hub.infrastructure.config import get_settings
@@ -54,6 +55,8 @@ async def submit_result(
         MatchStatus.CANCELLED,
     }:
         raise HTTPException(409, "Match is already completed")
+    if match.series_format != SeriesFormat.BO1:
+        raise HTTPException(409, "BO3 and BO5 results must be submitted map by map")
     if await session.scalar(
         select(MatchResultSubmission.id).where(
             MatchResultSubmission.match_id == match_id,

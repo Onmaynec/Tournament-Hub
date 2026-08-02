@@ -22,11 +22,15 @@ from tournament_hub.domain.enums import (
     DiscordRoomStatus,
     IdentityPlatform,
     InvitationStatus,
+    MapVetoAction,
+    MatchMapStatus,
     MatchStatus,
     NotificationChannel,
     NotificationEventType,
     RegistrationStatus,
+    RescheduleStatus,
     SeasonStatus,
+    SeriesFormat,
     TeamMemberRole,
     TournamentFormat,
     TournamentStatus,
@@ -149,6 +153,9 @@ class Tournament(Base, TimestampMixin):
     description: Mapped[str] = mapped_column(Text, default="")
     game: Mapped[str] = mapped_column(String(80), index=True)
     format: Mapped[TournamentFormat] = mapped_column(Enum(TournamentFormat))
+    default_series_format: Mapped[SeriesFormat] = mapped_column(
+        Enum(SeriesFormat), default=SeriesFormat.BO1
+    )
     status: Mapped[TournamentStatus] = mapped_column(
         Enum(TournamentStatus), default=TournamentStatus.DRAFT, index=True
     )
@@ -163,6 +170,9 @@ class Tournament(Base, TimestampMixin):
         back_populates="tournament", cascade="all, delete-orphan"
     )
     matches: Mapped[list[Match]] = relationship(
+        back_populates="tournament", cascade="all, delete-orphan"
+    )
+    map_pool: Mapped[list[MapPoolEntry]] = relationship(
         back_populates="tournament", cascade="all, delete-orphan"
     )
 
@@ -188,6 +198,7 @@ class Match(Base, TimestampMixin):
     __table_args__ = (
         UniqueConstraint("tournament_id", "number"),
         Index("ix_matches_tournament_round", "tournament_id", "bracket_stage", "round_number"),
+        Index("ix_matches_scheduled_at", "scheduled_at"),
     )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     tournament_id: Mapped[UUID] = mapped_column(
@@ -197,6 +208,9 @@ class Match(Base, TimestampMixin):
     round_number: Mapped[int] = mapped_column(Integer)
     bracket_stage: Mapped[BracketStage] = mapped_column(
         Enum(BracketStage), default=BracketStage.WINNERS, index=True
+    )
+    series_format: Mapped[SeriesFormat] = mapped_column(
+        Enum(SeriesFormat), default=SeriesFormat.BO1
     )
     participant_a_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("teams.id", ondelete="SET NULL")
@@ -208,11 +222,102 @@ class Match(Base, TimestampMixin):
     score_a: Mapped[int | None] = mapped_column(Integer)
     score_b: Mapped[int | None] = mapped_column(Integer)
     status: Mapped[MatchStatus] = mapped_column(Enum(MatchStatus), default=MatchStatus.PENDING)
+    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    check_in_opens_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    check_in_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    participant_a_checked_in: Mapped[bool] = mapped_column(Boolean, default=False)
+    participant_b_checked_in: Mapped[bool] = mapped_column(Boolean, default=False)
+    technical_reason: Mapped[str | None] = mapped_column(Text)
     next_match_number: Mapped[int | None] = mapped_column(Integer)
     next_slot: Mapped[str | None] = mapped_column(String(1))
     loser_next_match_number: Mapped[int | None] = mapped_column(Integer)
     loser_next_slot: Mapped[str | None] = mapped_column(String(1))
     tournament: Mapped[Tournament] = relationship(back_populates="matches")
+    maps: Mapped[list[MatchMap]] = relationship(
+        back_populates="match", cascade="all, delete-orphan"
+    )
+    veto_actions: Mapped[list[MatchVeto]] = relationship(
+        back_populates="match", cascade="all, delete-orphan"
+    )
+
+
+class MapPoolEntry(Base, TimestampMixin):
+    __tablename__ = "map_pool_entries"
+    __table_args__ = (UniqueConstraint("tournament_id", "map_name"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    tournament_id: Mapped[UUID] = mapped_column(
+        ForeignKey("tournaments.id", ondelete="CASCADE"), index=True
+    )
+    map_name: Mapped[str] = mapped_column(String(80))
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    tournament: Mapped[Tournament] = relationship(back_populates="map_pool")
+
+
+class MatchMap(Base, TimestampMixin):
+    __tablename__ = "match_maps"
+    __table_args__ = (
+        UniqueConstraint("match_id", "map_number"),
+        UniqueConstraint("match_id", "map_name"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    match_id: Mapped[UUID] = mapped_column(ForeignKey("matches.id", ondelete="CASCADE"), index=True)
+    map_number: Mapped[int] = mapped_column(Integer)
+    map_name: Mapped[str] = mapped_column(String(80))
+    picked_by_team_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("teams.id", ondelete="SET NULL")
+    )
+    winner_id: Mapped[UUID | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"))
+    score_a: Mapped[int | None] = mapped_column(Integer)
+    score_b: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[MatchMapStatus] = mapped_column(
+        Enum(MatchMapStatus), default=MatchMapStatus.PENDING, index=True
+    )
+    match: Mapped[Match] = relationship(back_populates="maps")
+
+
+class MatchVeto(Base, TimestampMixin):
+    __tablename__ = "match_veto_actions"
+    __table_args__ = (
+        UniqueConstraint("match_id", "sequence"),
+        UniqueConstraint("match_id", "map_name"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    match_id: Mapped[UUID] = mapped_column(ForeignKey("matches.id", ondelete="CASCADE"), index=True)
+    sequence: Mapped[int] = mapped_column(Integer)
+    team_id: Mapped[UUID | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"))
+    action: Mapped[MapVetoAction] = mapped_column(Enum(MapVetoAction), index=True)
+    map_name: Mapped[str] = mapped_column(String(80))
+    match: Mapped[Match] = relationship(back_populates="veto_actions")
+
+
+class MatchRescheduleRequest(Base, TimestampMixin):
+    __tablename__ = "match_reschedule_requests"
+    __table_args__ = (Index("ix_match_reschedule_match_status", "match_id", "status"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    match_id: Mapped[UUID] = mapped_column(ForeignKey("matches.id", ondelete="CASCADE"), index=True)
+    requested_by_team_id: Mapped[UUID] = mapped_column(
+        ForeignKey("teams.id", ondelete="CASCADE"), index=True
+    )
+    proposed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    reason: Mapped[str] = mapped_column(Text)
+    status: Mapped[RescheduleStatus] = mapped_column(
+        Enum(RescheduleStatus), default=RescheduleStatus.PENDING, index=True
+    )
+    resolved_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    resolution_note: Mapped[str | None] = mapped_column(Text)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MatchSubstitution(Base, TimestampMixin):
+    __tablename__ = "match_substitutions"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    match_id: Mapped[UUID] = mapped_column(ForeignKey("matches.id", ondelete="CASCADE"), index=True)
+    team_id: Mapped[UUID] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
+    outgoing_user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    incoming_user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    approved_by_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    reason: Mapped[str] = mapped_column(Text)
 
 
 class MatchResultSubmission(Base, TimestampMixin):
@@ -270,6 +375,7 @@ class AuditLog(Base):
     )
     action: Mapped[str] = mapped_column(String(80), index=True)
     details: Mapped[str] = mapped_column(Text, default="{}")
+
 
 class RefreshSession(Base, TimestampMixin):
     __tablename__ = "refresh_sessions"
