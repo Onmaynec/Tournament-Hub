@@ -133,6 +133,12 @@ class ClipExportStatus(StrEnum):
     FAILED = "failed"
 
 
+class ProviderWebhookStatus(StrEnum):
+    RECEIVED = "received"
+    PROCESSED = "processed"
+    FAILED = "failed"
+
+
 class MatchCrewRole(StrEnum):
     LEAD_REFEREE = "lead_referee"
     ASSISTANT_REFEREE = "assistant_referee"
