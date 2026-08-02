@@ -303,12 +303,15 @@ async def provider_webhook(
     except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
 
+    body_hash = payload_sha256(body)
     event = await session.scalar(
         select(ProviderWebhookEvent).where(
             ProviderWebhookEvent.provider == provider,
             ProviderWebhookEvent.event_id == event_id,
         )
     )
+    if event is not None and event.payload_sha256 != body_hash:
+        raise HTTPException(409, "Provider event ID was reused with a different payload")
     if event is not None and event.status != ProviderWebhookStatus.FAILED:
         return _receipt(event, duplicate=True)
     if event is None:
@@ -317,7 +320,7 @@ async def provider_webhook(
             event_id=event_id,
             event_type=envelope.event_type,
             signature_timestamp=datetime.fromtimestamp(timestamp, tz=UTC),
-            payload_sha256=payload_sha256(body),
+            payload_sha256=body_hash,
             match_id=envelope.match_id,
             event_data=redact_provider_payload(envelope.payload),
         )
@@ -339,12 +342,15 @@ async def provider_webhook(
         event.status = ProviderWebhookStatus.RECEIVED
         event.error = ""
         event.processed_at = None
-        event.payload_sha256 = payload_sha256(body)
+        event.payload_sha256 = body_hash
         event.event_type = envelope.event_type
         event.event_data = redact_provider_payload(envelope.payload)
+        event.signature_timestamp = datetime.fromtimestamp(timestamp, tz=UTC)
+        event.match_id = envelope.match_id
 
     try:
-        match, object_id = await _apply_event(session, provider, envelope)
+        async with session.begin_nested():
+            match, object_id = await _apply_event(session, provider, envelope)
     except HTTPException as exc:
         event.status = ProviderWebhookStatus.FAILED
         event.error = str(exc.detail)[:2000]

@@ -134,3 +134,9 @@ async def test_remote_adapter_waits_for_signed_webhook() -> None:
     )
     assert result.status == ClipExportStatus.PROCESSING
     assert result.provider_job_id.startswith("twitch-")
+
+
+def test_payload_hash_changes_when_body_changes() -> None:
+    from tournament_hub.application.provider_gateway import payload_sha256
+
+    assert payload_sha256(b"one") != payload_sha256(b"two")
