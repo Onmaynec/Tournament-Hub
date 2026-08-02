@@ -152,6 +152,12 @@ class ClipExportRead(BaseModel):
     clip_url: str
     provider_job_id: str
     error: str
+    attempts: int
+    next_attempt_at: datetime | None
+    leased_at: datetime | None
+    lease_owner: str
+    adapter_name: str
+    last_error_at: datetime | None
     requested_by_id: UUID | None
     completed_at: datetime | None
     created_at: datetime
