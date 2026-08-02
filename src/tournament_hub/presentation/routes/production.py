@@ -28,7 +28,7 @@ from tournament_hub.infrastructure.live_models import (
     MatchLiveSession,
     MatchRefereeAssignment,
 )
-from tournament_hub.infrastructure.models import Match, Tournament, User
+from tournament_hub.infrastructure.models import Match, User
 from tournament_hub.infrastructure.production_models import (
     MatchBroadcastOverlay,
     MatchCrewHandoff,
