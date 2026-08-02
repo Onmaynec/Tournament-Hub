@@ -61,6 +61,17 @@ class BroadcastDestinationRead(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class PublicBroadcastDestinationRead(BaseModel):
+    id: UUID
+    platform: BroadcastPlatform
+    label: str
+    status: BroadcastDestinationStatus
+    is_primary: bool
+    health_score: int
+
+    model_config = {"from_attributes": True}
+
+
 class BroadcastFailoverRequest(BaseModel):
     destination_id: UUID | None = None
     note: str = Field(default="", max_length=1000)
@@ -249,7 +260,7 @@ class BrandedOverlayRead(BaseModel):
     score_b: int | None
     live_state: str
     active_duration_seconds: int
-    primary_destination: BroadcastDestinationRead | None
+    primary_destination: PublicBroadcastDestinationRead | None
 
 
 class ProductionReportRead(BaseModel):
