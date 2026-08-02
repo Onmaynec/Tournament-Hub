@@ -85,10 +85,10 @@ def _required_integer(
     maximum: int,
 ) -> int:
     value = payload.get(key)
-    if isinstance(value, bool):
+    if isinstance(value, bool) or not isinstance(value, str | int | float):
         raise HTTPException(422, f"{key} must be an integer")
     try:
-        parsed = int(value)  # type: ignore[arg-type]
+        parsed = int(value)
     except (TypeError, ValueError) as exc:
         raise HTTPException(422, f"{key} must be an integer") from exc
     if not minimum <= parsed <= maximum:
@@ -207,8 +207,7 @@ async def _apply_broadcast_health(
         destination.last_failure_at = datetime.now(UTC)
         destination.failure_count += 1
     if destination.is_primary and (
-        destination.status == BroadcastDestinationStatus.FAILED
-        or destination.health_score == 0
+        destination.status == BroadcastDestinationStatus.FAILED or destination.health_score == 0
     ):
         rows = list(
             await session.scalars(

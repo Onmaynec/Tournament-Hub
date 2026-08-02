@@ -23,13 +23,16 @@ def test_webhook_signature_round_trip() -> None:
     body = canonical_webhook_body({"type": "clip.ready", "clip_id": str(UUID(int=1))})
     timestamp = int(now.timestamp())
     signature = sign_webhook("secret", body, timestamp)
-    assert verify_webhook_signature(
-        "secret",
-        body,
-        str(timestamp),
-        signature,
-        now=now,
-    ) == timestamp
+    assert (
+        verify_webhook_signature(
+            "secret",
+            body,
+            str(timestamp),
+            signature,
+            now=now,
+        )
+        == timestamp
+    )
 
 
 def test_webhook_signature_rejects_tampering() -> None:
