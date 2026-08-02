@@ -66,6 +66,40 @@ class RescheduleStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class MatchLiveState(StrEnum):
+    NOT_STARTED = "not_started"
+    LIVE = "live"
+    PAUSED = "paused"
+    ENDED = "ended"
+
+
+class MatchTimelineEventType(StrEnum):
+    START = "start"
+    PAUSE = "pause"
+    RESUME = "resume"
+    END = "end"
+    NOTE = "note"
+    WARNING = "warning"
+    PENALTY = "penalty"
+    TECHNICAL_ISSUE = "technical_issue"
+    BROADCAST = "broadcast"
+
+
+class BroadcastPlatform(StrEnum):
+    TWITCH = "twitch"
+    YOUTUBE = "youtube"
+    KICK = "kick"
+    VK = "vk"
+    CUSTOM = "custom"
+
+
+class BroadcastStatus(StrEnum):
+    DRAFT = "draft"
+    SCHEDULED = "scheduled"
+    LIVE = "live"
+    ENDED = "ended"
+
+
 class UserRole(StrEnum):
     OWNER = "owner"
     ORGANIZER = "organizer"
