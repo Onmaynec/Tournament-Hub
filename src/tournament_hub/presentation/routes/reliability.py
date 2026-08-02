@@ -70,6 +70,7 @@ from tournament_hub.presentation.reliability_schemas import (
     OverlayTemplateRead,
     OverlayTemplateUpsert,
     ProductionReportRead,
+    PublicBroadcastDestinationRead,
     ReliabilityConsoleRead,
     VodAssetRead,
     VodAssetSync,
@@ -218,7 +219,7 @@ async def reliability_console(
     user_id: UUID = Depends(current_user_id),
     session: AsyncSession = Depends(get_session),
 ) -> ReliabilityConsoleRead:
-    match = await _match_or_404(session, match_id)
+    await _match_or_404(session, match_id)
     await _require_production_access(
         session,
         match_id,
@@ -849,7 +850,9 @@ async def public_branded_overlay(
         live_state=live.session.state.value,
         active_duration_seconds=live.session.active_duration_seconds,
         primary_destination=(
-            BroadcastDestinationRead.model_validate(primary) if primary is not None else None
+            PublicBroadcastDestinationRead.model_validate(primary)
+            if primary is not None
+            else None
         ),
     )
 
