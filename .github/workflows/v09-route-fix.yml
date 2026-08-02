@@ -1,0 +1,56 @@
+name: v0.9 route cleanup
+
+on:
+  push:
+    branches:
+      - agent/tournament-hub-v0.9-broadcast-reliability
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: agent/tournament-hub-v0.9-broadcast-reliability
+      - name: Apply route cleanup
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          path = Path("src/tournament_hub/presentation/routes/reliability.py")
+          text = path.read_text(encoding="utf-8")
+
+          marker = "async def reliability_console("
+          before, rest = text.split(marker, 1)
+          rest = rest.replace(
+              "    match = await _match_or_404(session, match_id)\n",
+              "    await _match_or_404(session, match_id)\n",
+              1,
+          )
+          text = before + marker + rest
+          text = text.replace(
+              "    ProductionReportRead,\n    ReliabilityConsoleRead,\n",
+              "    ProductionReportRead,\n    PublicBroadcastDestinationRead,\n    ReliabilityConsoleRead,\n",
+              1,
+          )
+          text = text.replace(
+              "            BroadcastDestinationRead.model_validate(primary) if primary is not None else None\n",
+              "            PublicBroadcastDestinationRead.model_validate(primary)\n"
+              "            if primary is not None\n"
+              "            else None\n",
+              1,
+          )
+          path.write_text(text, encoding="utf-8")
+          Path(".github/workflows/v09-route-fix.yml").unlink()
+          PY
+      - name: Commit cleanup
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/tournament_hub/presentation/routes/reliability.py .github/workflows/v09-route-fix.yml
+          git commit -m "Fix reliability route lint and public schema"
+          git push origin HEAD:agent/tournament-hub-v0.9-broadcast-reliability
