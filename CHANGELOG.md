@@ -2,6 +2,41 @@
 
 Все значимые изменения Tournament Hub фиксируются в этом файле.
 
+## [0.10.0] - 2026-08-02
+
+### Added
+
+- 🔐 HMAC-SHA256 provider webhooks с timestamp replay window;
+- 🧾 idempotent receipts по `(provider, event_id)`;
+- 🧩 provider adapter SDK и registry extension modules;
+- ✂️ отдельный clip-processing worker;
+- 🔒 PostgreSQL `SKIP LOCKED`, leases и stale-job recovery;
+- ♻️ exponential retry backoff и permanent failure после max attempts;
+- 📡 provider-driven VOD sync, clip completion и broadcast health/failover;
+- 📄 PDF и CSV exports production reports;
+- 🖥️ Media Pipeline Console `/media.html?id=<MATCH_UUID>`;
+- 📊 clip worker Prometheus metrics и Redis heartbeat;
+- 🗃️ миграция `0009_provider_media_pipeline`;
+- 📚 руководство `docs/provider-media-pipeline.md`;
+- 🧪 unit-тесты signature verification, replay protection, redaction, adapters и exports.
+
+### Changed
+
+- версия API, Python package и frontend повышена до `0.10.0`;
+- clip exports получили attempts, retry schedule, lease owner и adapter metadata;
+- external providers завершают clip jobs только через signed webhook;
+- custom provider может завершить clip синхронно безопасной query-window ссылкой;
+- Docker Compose запускает отдельный `clip_worker` service.
+
+### Security
+
+- signature сравнивается через `hmac.compare_digest`;
+- каждый provider использует отдельный environment secret;
+- raw webhook payload, authorization headers и credentials не сохраняются;
+- сохраняются только SHA-256 и allowlisted scalar fields;
+- повторная доставка successful event не применяет mutation второй раз;
+- provider event history и report exports требуют production-level access.
+
 ## [0.9.0] - 2026-08-02
 
 ### Added

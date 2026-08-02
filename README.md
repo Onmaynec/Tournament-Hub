@@ -4,7 +4,7 @@
 
 ### Турниры в Telegram, Discord и Web — от регистрации до отказоустойчивого live-production
 
-[![Version](https://img.shields.io/badge/version-0.9.0-22d3ee)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.10.0-22d3ee)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
@@ -19,20 +19,20 @@
 
 ---
 
-## 🌟 Что нового в v0.9
+## 🌟 Что нового в v0.10
 
-- ⏱️ автоматический SLA scheduler в delivery worker;
-- 🔒 Redis-lock для нескольких worker-инстансов;
-- 📡 multi-destination broadcast;
-- 🩺 health score, failure counter и автоматический failover;
-- 🎬 provider-neutral VOD sync;
-- ✂️ clip export из replay markers;
-- 🎨 брендируемые overlay templates;
-- 📋 post-match production report с grade A–F;
-- 🖥️ отдельная Broadcast Reliability Console;
-- 🗃️ миграция `0008_broadcast_reliability`.
+- 🔐 подписанные HMAC-SHA256 provider webhooks;
+- 🕒 timestamp replay window и idempotent event receipts;
+- 🧩 provider adapter SDK с подключаемыми extension modules;
+- ✂️ отдельный clip-processing worker;
+- 🔒 PostgreSQL `SKIP LOCKED`, leases и stale-job recovery;
+- ♻️ exponential backoff и ограничение попыток;
+- 📡 provider-driven VOD, clip и broadcast health events;
+- 📄 PDF/CSV exports production reports;
+- 🖥️ Media Pipeline Console;
+- 🗃️ миграция `0009_provider_media_pipeline`.
 
-Документация: [docs/broadcast-reliability.md](docs/broadcast-reliability.md).
+Документация: [docs/provider-media-pipeline.md](docs/provider-media-pipeline.md).
 
 ## ✨ Возможности
 
@@ -151,6 +151,19 @@ Tournament-level templates поддерживают:
 - grade A–F;
 - детерминированный summary.
 
+### 🔌 Provider Gateway & Media Pipeline
+
+- provider-specific HMAC-SHA256 secrets;
+- constant-time signature verification;
+- configurable timestamp replay protection;
+- уникальные `(provider, event_id)` receipts;
+- strict allowlist вместо хранения raw webhook payload;
+- события `vod.synced`, `clip.processing`, `clip.ready`, `clip.failed`, `broadcast.health`;
+- provider adapter registry и внешние extension modules;
+- отдельный clip worker с lease, retry и stale-job recovery;
+- CSV с UTF-8 BOM и локально генерируемый PDF;
+- production-only event history и report downloads.
+
 ## 🌐 Web-страницы
 
 ```text
@@ -158,6 +171,7 @@ Tournament-level templates поддерживают:
 /referee.html?id=<MATCH_UUID>        # Referee Console
 /production.html?id=<MATCH_UUID>     # Live Production Suite
 /reliability.html?id=<MATCH_UUID>    # Broadcast Reliability
+/media.html?id=<MATCH_UUID>          # Provider Media Pipeline
 /match.html?id=<MATCH_UUID>          # Public Match Center
 /overlay.html?slug=<OVERLAY_SLUG>    # Branded OBS/vMix source
 ```
@@ -174,6 +188,8 @@ flowchart LR
     REF[Referee Console] --> API
     PROD[Production Console] --> API
     REL[Reliability Console] --> API
+    MEDIA[Media Pipeline Console] --> API
+    PROVIDER[Signed Provider Webhooks] --> API
     PUBLIC[Public Match] <--> MWS[Match WebSocket]
     OVERLAY[Branded Overlay] <--> MWS
 
@@ -181,16 +197,17 @@ flowchart LR
     APP --> DB[(PostgreSQL)]
     API --> REDIS[(Redis)]
     REDIS --> DELIVERY[Delivery + SLA Worker]
+    REDIS --> CLIPS[Clip Processing Worker]
     REDIS --> AUTOMATION[Discord Automation]
 ```
 
 Слои:
 
 - `domain` — enums, exceptions и чистые правила;
-- `application` — сетки, ELO, state machines, SLA, failover и report grading;
+- `application` — сетки, ELO, state machines, SLA, failover, provider SDK и exports;
 - `infrastructure` — SQLAlchemy, PostgreSQL, Redis, JWT и provider-neutral models;
 - `presentation` — REST, WebSocket и Pydantic schemas;
-- `apps` — API, worker, боты и Vite frontend.
+- `apps` — API, delivery/SLA worker, clip worker, боты и Vite frontend.
 
 ## 🚀 Быстрый запуск
 
@@ -229,6 +246,34 @@ tournament_hub_sla_scans_total
 tournament_hub_sla_opened_total
 tournament_hub_sla_resolved_total
 tournament_hub_sla_last_scan_timestamp
+```
+
+
+## 🔐 Provider Gateway и clip worker
+
+```dotenv
+PROVIDER_WEBHOOK_SECRET_TWITCH=
+PROVIDER_WEBHOOK_SECRET_YOUTUBE=
+PROVIDER_WEBHOOK_SECRET_KICK=
+PROVIDER_WEBHOOK_SECRET_VK=
+PROVIDER_WEBHOOK_SECRET_CUSTOM=
+PROVIDER_WEBHOOK_TOLERANCE_SECONDS=300
+PROVIDER_ADAPTER_MODULES=
+CLIP_WORKER_POLL_SECONDS=3
+CLIP_WORKER_MAX_ATTEMPTS=5
+CLIP_WORKER_LEASE_SECONDS=60
+CLIP_WORKER_RETRY_BASE_SECONDS=5
+```
+
+Для каждого provider используется отдельный случайный secret. JWT и bot service token повторно использовать нельзя.
+
+Prometheus metrics:
+
+```text
+tournament_hub_clip_worker_processed_total
+tournament_hub_clip_worker_failures_total
+tournament_hub_clip_worker_queue_depth
+tournament_hub_clip_worker_last_heartbeat_timestamp
 ```
 
 ## 🔌 Основные API
@@ -282,6 +327,17 @@ POST   /api/v1/matches/{id}/production-report
 GET    /api/v1/matches/{id}/production-report
 ```
 
+
+### Provider Gateway & Media Pipeline
+
+```text
+POST   /api/v1/provider-webhooks/{provider}
+GET    /api/v1/provider-adapters
+GET    /api/v1/matches/{id}/provider-events
+GET    /api/v1/matches/{id}/production-report.csv
+GET    /api/v1/matches/{id}/production-report.pdf
+```
+
 ## 🗃️ Миграции
 
 ```text
@@ -293,6 +349,7 @@ GET    /api/v1/matches/{id}/production-report
 0006_referee_broadcast
 0007_live_production
 0008_broadcast_reliability
+0009_provider_media_pipeline
 ```
 
 ```bash
@@ -325,6 +382,9 @@ CI также собирает backend и frontend Docker images.
 - HttpOnly Secure SameSite cookies;
 - bot integrations защищены отдельным service token;
 - provider credentials не сохраняются в VOD assets;
+- webhook signatures проверяются constant-time и ограничены replay window;
+- raw webhook bodies и authorization tokens не сохраняются;
+- duplicate provider event IDs обрабатываются идемпотентно;
 - stream/VOD/logo/clip URLs валидируются;
 - overlay использует только безопасные design tokens;
 - public APIs не возвращают private markers, crew notes, SLA internals или audit metadata;
@@ -352,15 +412,17 @@ CI также собирает backend и frontend Docker images.
 - [x] multi-destination broadcast и failover;
 - [x] VOD provider sync и clip export workflow;
 - [x] branded overlay templates;
-- [x] post-match production reports.
+- [x] post-match production reports;
+- [x] signed provider webhooks и adapter SDK;
+- [x] отдельный clip-processing worker;
+- [x] PDF/CSV production report exports.
 
 ### Следующая версия
 
-- signed provider webhooks и adapter SDK;
-- отдельный clip-processing worker;
-- PDF/CSV production report export;
 - organization workspaces и multi-tenancy;
-- reliability history dashboard и SLO trends.
+- reliability history dashboard и SLO trends;
+- provider credential vault и secret rotation;
+- clip worker horizontal autoscaling dashboard.
 
 ## 📚 Документация
 
@@ -370,6 +432,7 @@ CI также собирает backend и frontend Docker images.
 - [Referee & Broadcast Center](docs/referee-broadcast.md)
 - [Live Production Suite](docs/live-production.md)
 - [Broadcast Reliability](docs/broadcast-reliability.md)
+- [Provider Gateway & Media Pipeline](docs/provider-media-pipeline.md)
 - [Аккаунты и команды](docs/identity-and-teams.md)
 - [Discord Automation](docs/discord-automation.md)
 - [Delivery Worker](docs/notifications.md)
