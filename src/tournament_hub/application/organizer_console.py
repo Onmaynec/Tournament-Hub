@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 
 from tournament_hub.domain.enums import MatchStatus, SeriesFormat
 
-
 TERMINAL_MATCH_STATUSES = {
     MatchStatus.COMPLETED,
     MatchStatus.TECHNICAL_WIN,
