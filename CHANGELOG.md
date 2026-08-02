@@ -2,6 +2,41 @@
 
 Все значимые изменения Tournament Hub фиксируются в этом файле.
 
+## [0.8.0] - 2026-08-02
+
+### Added
+
+- 🎬 Live Production Suite с отдельной web-панелью;
+- 👥 multi-referee crew: lead referee, assistant, observer и producer;
+- 🔁 атомарный lead-referee handoff с историей смен;
+- 🎞️ replay/VOD markers по активному live clock;
+- 🚨 SLA alerts для check-in, задержки старта, длинных пауз и offline broadcast;
+- 📈 автоматическая escalation severity и idempotent повторный SLA scan;
+- ⚡ публичный match-specific WebSocket;
+- 🖼️ read-only broadcast overlay для OBS и vMix;
+- 🎨 overlay themes: transparent, dark и light;
+- 🌐 публичные replay markers и overlay endpoints;
+- 🗃️ миграция `0007_live_production`;
+- 📚 документация и готовые API-примеры;
+- 🧪 unit-тесты SLA и VOD-таймкодов.
+
+### Changed
+
+- версия API, Python-пакета и frontend повышена до `0.8.0`;
+- Public Match Center перешёл с 15-секундного polling на WebSocket с fallback reload;
+- все существующие match events автоматически fan-out в публичный match channel;
+- handoff сохраняет совместимость с v0.7 через обновление primary referee assignment;
+- active replay offset исключает завершённые и текущие паузы.
+
+### Security
+
+- crew назначает только `owner` или `organizer`;
+- observer имеет только read-only доступ;
+- handoff выполняет только текущий lead referee или организатор;
+- private replay markers не попадают в public APIs;
+- overlay скрывает crew notes, SLA details, audit data и UUID авторов;
+- marker offset проверяется относительно серверного live clock.
+
 ## [0.7.0] - 2026-08-02
 
 ### Added
