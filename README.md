@@ -2,9 +2,9 @@
 
 # 🏆 Tournament Hub
 
-### Турниры в Telegram, Discord и Web — от регистрации до live-трансляции
+### Турниры в Telegram, Discord и Web — от регистрации до live-production
 
-[![Version](https://img.shields.io/badge/version-0.7.0-a78bfa)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.8.0-22d3ee)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
@@ -19,58 +19,42 @@
 
 ---
 
-## 🌟 Что нового в v0.7
+## 🌟 Что нового в v0.8
 
-- ⚖️ назначение судьи на матч;
-- 🔴 live state machine: `start → pause → resume → end`;
-- ⏱️ активное время без учёта пауз;
-- 📜 timeline: notes, warnings, penalties и technical issues;
-- 📡 Twitch / YouTube / Kick / VK / custom broadcast metadata;
-- 🖥️ отдельная Referee Console;
-- 🌐 публичный Live Match Center;
-- 📊 аналитика длительности, пауз, no-show, переносов и incidents;
-- 🗃️ миграция `0006_referee_broadcast`.
+- 👥 multi-referee production crew;
+- 🔁 lead-referee handoff с полной историей;
+- 🎞️ replay и VOD markers по активному таймеру;
+- 🚨 live SLA alerts и автоматическая escalation;
+- ⚡ мгновенные public WebSocket updates;
+- 🖼️ browser-source overlay для OBS и vMix;
+- 🎨 transparent, dark и light overlay themes;
+- 🖥️ отдельная Live Production Console;
+- 🗃️ миграция `0007_live_production`.
 
-Документация: [docs/referee-broadcast.md](docs/referee-broadcast.md).
+Документация: [docs/live-production.md](docs/live-production.md).
 
 ## ✨ Возможности
 
-### 🏟️ Турниры
+### 🏟️ Турниры и сетки
 
 - Single Elimination с BYE;
 - Double Elimination с Winners/Losers Bracket, Grand Final и Reset Final;
 - Round Robin со standings и тай-брейками;
-- воспроизводимый посев, регистрации и check-in;
-- публичные страницы по slug;
-- CSV, JSON, XLSX и `.ics` export.
+- воспроизводимый посев, регистрации и tournament check-in;
+- сезоны, ELO и история рейтинга;
+- CSV, JSON, XLSX и `.ics` export;
+- публичные страницы по slug.
 
 ### ⚔️ Match Operations
 
 - BO1 / BO3 / BO5;
 - map pool, pick / ban / automatic decider;
 - покарточные результаты и автоматическое завершение серии;
-- расписание и окно match check-in;
+- расписание и match check-in;
 - переносы с решением организатора;
 - технический результат без изменения ELO;
 - замены на зарегистрированного substitute;
 - автоматическое продвижение по сетке.
-
-### ⚖️ Referee & Broadcast Center
-
-- судья назначается организатором на конкретный матч;
-- `judge` не может управлять чужими матчами;
-- live lifecycle защищён серверным state machine;
-- active duration исключает завершённые и текущие паузы;
-- incidents попадают в audit log, WebSocket и публичный timeline;
-- broadcast автоматически становится `live` при старте и `ended` при завершении;
-- public endpoint не раскрывает внутренний `event_data`.
-
-Web-страницы:
-
-```text
-/referee.html?id=<MATCH_UUID>  # судейская консоль
-/match.html?id=<MATCH_UUID>    # публичный live match
-```
 
 ### 🖥️ Organizer Console
 
@@ -81,13 +65,45 @@ Web-страницы:
 - Discord OAuth2 session в HttpOnly cookies;
 - адаптивная тёмная панель.
 
+### ⚖️ Referee & Broadcast Center
+
+- назначение lead referee на конкретный матч;
+- live lifecycle `start → pause → resume → end`;
+- активное время без учёта пауз;
+- warnings, penalties и technical incidents;
+- Twitch, YouTube, Kick, VK и custom broadcast metadata;
+- автоматическая синхронизация broadcast с live lifecycle;
+- публичный безопасный match timeline.
+
+### 🎬 Live Production Suite
+
+Crew roles:
+
+- `lead_referee` — lifecycle, incidents и handoff;
+- `assistant_referee` — markers и production actions;
+- `observer` — read-only production console;
+- `producer` — broadcast, markers и overlay.
+
+Production-возможности:
+
+- атомарная смена lead referee без остановки матча;
+- история смен с audit и timeline events;
+- replay markers с типом, картой, таймкодом и public/private режимом;
+- marker offset считается по серверному live clock;
+- SLA для check-in, задержки старта, длинной паузы и offline stream;
+- severity повышается при превышении порога в 2 и 4 раза;
+- повторный scan обновляет alert без дубликатов;
+- исчезнувшие нарушения автоматически закрываются;
+- публичный WebSocket получает все match и production events;
+- overlay доступен по match UUID и стабильному slug.
+
 ### 👥 Аккаунты и команды
 
 - единый Telegram ↔ Discord ↔ email профиль;
 - одноразовые linking codes через Redis `GETDEL`;
 - капитан, заместитель, игрок и запасной;
 - приглашения с TTL и roster lock;
-- audit log и пользовательские notification preferences.
+- audit log и notification preferences.
 
 ### 🎮 Discord Automation и Delivery
 
@@ -98,17 +114,29 @@ Web-страницы:
 - idempotency key, exponential backoff и dead-letter;
 - Telegram FSM и Discord Modal/Select мастера.
 
+## 🌐 Web-страницы
+
+```text
+/                                  # Organizer Console
+/referee.html?id=<MATCH_UUID>       # Referee Console
+/production.html?id=<MATCH_UUID>    # Live Production Suite
+/match.html?id=<MATCH_UUID>         # Public Match Center
+/overlay.html?slug=<OVERLAY_SLUG>   # OBS/vMix browser source
+```
+
+Public Match Center использует WebSocket и автоматически переключается на fallback reload при потере соединения.
+
 ## 🧱 Архитектура
 
 ```mermaid
 flowchart LR
     TG[Telegram Bot] --> API[FastAPI /api/v1]
     DC[Discord Bot] --> API
-    WEB[Organizer Console] --> API
+    ORG[Organizer Console] --> API
     REF[Referee Console] --> API
-    PUB[Public Pages] --> API
-    WEB <--> WS[WebSocket Gateway]
-    REF <--> WS
+    PROD[Production Console] --> API
+    PUBLIC[Public Match] <--> MWS[Match WebSocket]
+    OVERLAY[Broadcast Overlay] <--> MWS
 
     API --> APP[Application Services]
     APP --> DB[(PostgreSQL)]
@@ -120,7 +148,7 @@ flowchart LR
 Слои:
 
 - `domain` — enums, exceptions и чистые правила;
-- `application` — сетки, ELO, state machines, analytics и delivery;
+- `application` — сетки, ELO, state machines, SLA и marker rules;
 - `infrastructure` — SQLAlchemy, PostgreSQL, Redis, JWT и adapters;
 - `presentation` — REST, WebSocket и Pydantic schemas;
 - `apps` — API, worker, боты и Vite frontend.
@@ -194,6 +222,7 @@ GET    /api/v1/tournaments/{id}/bracket
 GET    /api/v1/tournaments/{id}/standings
 GET    /api/v1/tournaments/{id}/calendar.ics
 GET    /api/v1/tournaments/{id}/live-analytics
+GET    /api/v1/tournaments/{id}/sla-alerts
 ```
 
 ### Match Operations
@@ -224,6 +253,25 @@ PUT    /api/v1/matches/{id}/broadcast
 GET    /api/v1/public/matches/{id}
 ```
 
+### Live Production
+
+```text
+GET    /api/v1/matches/{id}/production-console
+PUT    /api/v1/matches/{id}/crew/{user_id}
+DELETE /api/v1/matches/{id}/crew/{user_id}
+POST   /api/v1/matches/{id}/crew/handoff
+GET    /api/v1/matches/{id}/replay-markers
+POST   /api/v1/matches/{id}/replay-markers
+POST   /api/v1/matches/{id}/sla/scan
+POST   /api/v1/sla-alerts/{id}/acknowledge
+POST   /api/v1/sla-alerts/{id}/resolve
+PUT    /api/v1/matches/{id}/overlay
+GET    /api/v1/public/matches/{id}/replay-markers
+GET    /api/v1/public/matches/{id}/overlay
+GET    /api/v1/public/overlays/{slug}
+WS     /api/v1/public/matches/{id}/ws
+```
+
 ## 🗃️ Миграции
 
 ```text
@@ -233,6 +281,7 @@ GET    /api/v1/public/matches/{id}
 0004_discord_automation
 0005_match_operations
 0006_referee_broadcast
+0007_live_production
 ```
 
 ```bash
@@ -260,13 +309,15 @@ CI также собирает backend и frontend Docker images.
 ## 🛡️ Безопасность
 
 - JWT, RBAC и assignment-level authorization;
+- crew-level read/write permissions;
 - Discord OAuth2 `state`, redirect allowlist и refresh rotation;
 - HttpOnly Secure SameSite cookies;
 - ORM и Pydantic validation;
 - bot integrations защищены отдельным service token;
 - lifecycle и critical actions фиксируются в audit log;
-- секреты не записываются в логи;
-- public APIs возвращают только безопасные read models.
+- private markers и production metadata не попадают в public APIs;
+- public overlay возвращает только безопасную read model;
+- секреты не записываются в логи.
 
 Подробнее: [SECURITY.md](SECURITY.md).
 
@@ -281,15 +332,20 @@ CI также собирает backend и frontend Docker images.
 - [x] BO1 / BO3 / BO5, map pool, veto и match operations;
 - [x] Organizer Console;
 - [x] Referee Console, broadcast metadata и public live match;
-- [x] duration, no-show, reschedule и incident analytics.
+- [x] duration, no-show, reschedule и incident analytics;
+- [x] multi-referee crew и handoff;
+- [x] VOD/replay markers;
+- [x] public match WebSocket;
+- [x] live SLA alerts и escalation;
+- [x] broadcast overlay и embed mode.
 
 ### Следующая версия
 
-- multi-referee crew и handoff;
-- VOD / replay markers;
-- мгновенные public WebSocket updates;
-- live SLA alerts и escalation;
-- broadcast overlays и read-only embed mode.
+- автоматический SLA scheduler в delivery worker;
+- multi-destination broadcast и failover;
+- VOD provider sync и clip export;
+- брендируемые overlay templates;
+- post-match production report и incident summary.
 
 ## 📚 Документация
 
@@ -297,6 +353,8 @@ CI также собирает backend и frontend Docker images.
 - [Match Operations](docs/match-operations.md)
 - [Organizer Console](docs/organizer-console.md)
 - [Referee & Broadcast Center](docs/referee-broadcast.md)
+- [Live Production Suite](docs/live-production.md)
+- [Live Production API examples](docs/live-production-examples.md)
 - [Аккаунты и команды](docs/identity-and-teams.md)
 - [Discord Automation](docs/discord-automation.md)
 - [Delivery Worker](docs/notifications.md)
