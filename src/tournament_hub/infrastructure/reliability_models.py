@@ -93,6 +93,7 @@ class MatchClipExport(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_clip_match_status", "match_id", "status"),
         Index("ix_clip_marker", "marker_id"),
+        Index("ix_clip_status_due", "status", "next_attempt_at"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -113,6 +114,12 @@ class MatchClipExport(Base, TimestampMixin):
     clip_url: Mapped[str] = mapped_column(String(500), default="")
     provider_job_id: Mapped[str] = mapped_column(String(180), default="")
     error: Mapped[str] = mapped_column(Text, default="")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    leased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lease_owner: Mapped[str] = mapped_column(String(96), default="")
+    adapter_name: Mapped[str] = mapped_column(String(120), default="")
+    last_error_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     requested_by_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
