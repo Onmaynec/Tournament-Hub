@@ -23,7 +23,6 @@ from tournament_hub.infrastructure.live_models import (
 from tournament_hub.infrastructure.models import Match
 from tournament_hub.infrastructure.production_models import MatchSlaAlert
 
-
 TERMINAL_MATCH_STATUSES = {
     MatchStatus.COMPLETED,
     MatchStatus.TECHNICAL_WIN,
