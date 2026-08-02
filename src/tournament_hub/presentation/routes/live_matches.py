@@ -11,12 +11,12 @@ from tournament_hub.application.audit import add_audit_log
 from tournament_hub.application.live_matches import (
     LiveClock,
     active_duration_seconds,
+    as_utc,
     summarize_live_sessions,
     transition_live_clock,
 )
 from tournament_hub.domain.enums import (
     BroadcastStatus,
-    MatchLiveState,
     MatchStatus,
     MatchTimelineEventType,
     UserRole,
@@ -570,7 +570,7 @@ async def tournament_live_analytics(
     now = datetime.now(UTC)
     no_show_matches = sum(
         match.check_in_deadline is not None
-        and match.check_in_deadline < now
+        and as_utc(match.check_in_deadline) < now
         and not (match.participant_a_checked_in and match.participant_b_checked_in)
         for match in matches
     )

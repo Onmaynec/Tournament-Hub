@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 
 from tournament_hub.domain.enums import MatchLiveState
 
-
 LIVE_ACTIONS = {"start", "pause", "resume", "end"}
 
 

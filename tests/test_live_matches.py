@@ -10,7 +10,6 @@ from tournament_hub.application.live_matches import (
 )
 from tournament_hub.domain.enums import MatchLiveState
 
-
 BASE = datetime(2026, 8, 2, 12, 0, tzinfo=UTC)
 
 
