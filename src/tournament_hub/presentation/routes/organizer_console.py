@@ -124,8 +124,16 @@ async def tournament_operations(
 
     console_matches: list[ConsoleMatchRead] = []
     for match, state in zip(matches, states, strict=True):
-        team_a = teams_by_id.get(match.participant_a_id)
-        team_b = teams_by_id.get(match.participant_b_id)
+        team_a = (
+            teams_by_id.get(match.participant_a_id)
+            if match.participant_a_id is not None
+            else None
+        )
+        team_b = (
+            teams_by_id.get(match.participant_b_id)
+            if match.participant_b_id is not None
+            else None
+        )
         pending = pending_by_match.get(match.id)
         console_matches.append(
             ConsoleMatchRead(
@@ -151,5 +159,13 @@ async def tournament_operations(
             for team in teams
         ],
         matches=console_matches,
-        summary=ConsoleSummaryRead(**summary.__dict__),
+        summary=ConsoleSummaryRead(
+            total_matches=summary.total_matches,
+            completed_matches=summary.completed_matches,
+            scheduled_matches=summary.scheduled_matches,
+            unscheduled_matches=summary.unscheduled_matches,
+            ready_matches=summary.ready_matches,
+            needs_attention=summary.needs_attention,
+            pending_reschedules=summary.pending_reschedules,
+        ),
     )
