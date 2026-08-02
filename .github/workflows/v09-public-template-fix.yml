@@ -1,0 +1,38 @@
+name: v0.9 public template cleanup
+
+on:
+  push:
+    branches:
+      - agent/tournament-hub-v0.9-broadcast-reliability
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: agent/tournament-hub-v0.9-broadcast-reliability
+      - name: Remove creator UUID from overlay read model
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          path = Path("src/tournament_hub/presentation/reliability_schemas.py")
+          text = path.read_text(encoding="utf-8")
+          marker = "class OverlayTemplateRead(BaseModel):"
+          before, rest = text.split(marker, 1)
+          rest = rest.replace("    created_by_id: UUID | None\n", "", 1)
+          path.write_text(before + marker + rest, encoding="utf-8")
+          Path(".github/workflows/v09-public-template-fix.yml").unlink()
+          PY
+      - name: Commit public schema cleanup
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/tournament_hub/presentation/reliability_schemas.py .github/workflows/v09-public-template-fix.yml
+          git commit -m "Hide overlay template creator from public schema"
+          git push origin HEAD:agent/tournament-hub-v0.9-broadcast-reliability
