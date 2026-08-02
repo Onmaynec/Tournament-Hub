@@ -115,7 +115,7 @@ def test_healthy_production_receives_a_grade() -> None:
         failed_clips=0,
     )
     assert production_health_grade(metrics) == "A"
-    assert "no material production issues" in production_summary(metrics)
+    assert "2 clips ready" in production_summary(metrics)
 
 
 def test_incidents_and_failures_reduce_grade() -> None:
