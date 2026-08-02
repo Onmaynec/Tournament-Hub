@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     discord_automation_queue_name: str = "tournament-hub:discord-automation"
     delivery_max_attempts: int = 5
     delivery_poll_seconds: int = 5
+    sla_scheduler_enabled: bool = True
+    sla_scheduler_interval_seconds: int = 30
+    sla_check_in_grace_seconds: int = 300
+    sla_start_delay_seconds: int = 600
+    sla_long_pause_seconds: int = 300
+    sla_broadcast_offline_seconds: int = 120
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""
