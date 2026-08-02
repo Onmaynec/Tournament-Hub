@@ -13,6 +13,16 @@ branch_labels = None
 depends_on = None
 
 
+CLIP_COLUMNS = (
+    sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
+    sa.Column("next_attempt_at", sa.DateTime(timezone=True), nullable=True),
+    sa.Column("leased_at", sa.DateTime(timezone=True), nullable=True),
+    sa.Column("lease_owner", sa.String(length=96), nullable=False, server_default=""),
+    sa.Column("adapter_name", sa.String(length=120), nullable=False, server_default=""),
+    sa.Column("last_error_at", sa.DateTime(timezone=True), nullable=True),
+)
+
+
 def upgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name == "postgresql":
@@ -22,41 +32,38 @@ def upgrade() -> None:
         ).create(bind, checkfirst=True)
 
     Base.metadata.tables["provider_webhook_events"].create(bind=bind, checkfirst=True)
-    op.add_column(
-        "match_clip_exports",
-        sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
-    )
-    op.add_column(
-        "match_clip_exports",
-        sa.Column("next_attempt_at", sa.DateTime(timezone=True), nullable=True),
-    )
-    op.add_column(
-        "match_clip_exports",
-        sa.Column("leased_at", sa.DateTime(timezone=True), nullable=True),
-    )
-    op.add_column(
-        "match_clip_exports",
-        sa.Column("lease_owner", sa.String(length=96), nullable=False, server_default=""),
-    )
-    op.add_column(
-        "match_clip_exports",
-        sa.Column("adapter_name", sa.String(length=120), nullable=False, server_default=""),
-    )
-    op.add_column(
-        "match_clip_exports",
-        sa.Column("last_error_at", sa.DateTime(timezone=True), nullable=True),
-    )
-    op.create_index(
-        "ix_clip_status_due",
-        "match_clip_exports",
-        ["status", "next_attempt_at"],
-        unique=False,
-    )
+    inspector = sa.inspect(bind)
+    existing_columns = {
+        item["name"] for item in inspector.get_columns("match_clip_exports")
+    }
+    for column in CLIP_COLUMNS:
+        if column.name not in existing_columns:
+            op.add_column("match_clip_exports", column.copy())
+
+    existing_indexes = {
+        item["name"] for item in sa.inspect(bind).get_indexes("match_clip_exports")
+    }
+    if "ix_clip_status_due" not in existing_indexes:
+        op.create_index(
+            "ix_clip_status_due",
+            "match_clip_exports",
+            ["status", "next_attempt_at"],
+            unique=False,
+        )
 
 
 def downgrade() -> None:
     bind = op.get_bind()
-    op.drop_index("ix_clip_status_due", table_name="match_clip_exports")
+    inspector = sa.inspect(bind)
+    existing_indexes = {
+        item["name"] for item in inspector.get_indexes("match_clip_exports")
+    }
+    if "ix_clip_status_due" in existing_indexes:
+        op.drop_index("ix_clip_status_due", table_name="match_clip_exports")
+
+    existing_columns = {
+        item["name"] for item in sa.inspect(bind).get_columns("match_clip_exports")
+    }
     for column_name in (
         "last_error_at",
         "adapter_name",
@@ -65,7 +72,8 @@ def downgrade() -> None:
         "next_attempt_at",
         "attempts",
     ):
-        op.drop_column("match_clip_exports", column_name)
+        if column_name in existing_columns:
+            op.drop_column("match_clip_exports", column_name)
     Base.metadata.tables["provider_webhook_events"].drop(bind=bind, checkfirst=True)
     if bind.dialect.name == "postgresql":
         sa.Enum(name="providerwebhookstatus").drop(bind, checkfirst=True)
