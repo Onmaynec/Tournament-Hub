@@ -16,6 +16,7 @@ from tournament_hub.presentation.routes import (
     matches,
     notifications,
     oauth,
+    organizer_console,
     seasons,
     system,
     teams,
@@ -38,7 +39,7 @@ async def lifespan(_: FastAPI):
 def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
-        version="0.5.0",
+        version="0.6.0",
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         default_response_class=ORJSONResponse,
@@ -69,6 +70,7 @@ def create_app() -> FastAPI:
     app.include_router(wizards.router)
     app.include_router(matches.router)
     app.include_router(match_operations.router)
+    app.include_router(organizer_console.router)
     app.include_router(seasons.router)
     app.include_router(exports.router)
     return app

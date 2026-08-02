@@ -2,6 +2,38 @@
 
 Все значимые изменения Tournament Hub фиксируются в этом файле.
 
+## [0.6.0] - 2026-08-02
+
+### Added
+
+- 🖥️ полноценная Organizer Console вместо статического dashboard;
+- ⚡ агрегированный operations endpoint для турнирной панели;
+- 🚨 серверная очередь приоритетов: dispute, перенос, check-in, расписание и veto;
+- 🎮 интерактивные карточки всех матчей с названиями и тегами команд;
+- 🗓️ календарный экран, изменение времени и экспорт `.ics`;
+- ✅ ручной check-in команд из drawer матча;
+- 🗺️ web-редактор map pool и пошаговый map veto;
+- 🎯 покарточный ввод результатов BO1 / BO3 / BO5;
+- 🔄 одобрение и отклонение запросов переноса;
+- ⚠️ фиксация технического результата из web-панели;
+- 🔐 session-aware UI поверх Discord OAuth2;
+- 📚 руководство `docs/organizer-console.md`;
+- 🧪 unit-тесты operational priorities и KPI.
+
+### Changed
+
+- версия API, Python-пакета и frontend повышена до `0.6.0`;
+- главная страница стала рабочим центром организатора;
+- frontend после каждой операции обновляет operations snapshot, veto и карты;
+- public tournament page сохранена отдельным read-only режимом;
+- operations API возвращает человекочитаемые команды, map/veto counters и pending reschedule.
+
+### Security
+
+- operations snapshot доступен только `owner` и `organizer`;
+- write-actions продолжают проходить серверный RBAC независимо от состояния UI;
+- Discord access/refresh tokens не читаются frontend-кодом и остаются в HttpOnly cookies.
+
 ## [0.5.0] - 2026-08-01
 
 ### Added
