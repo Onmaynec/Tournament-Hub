@@ -2,6 +2,38 @@
 
 Все значимые изменения Tournament Hub фиксируются в этом файле.
 
+## [0.7.0] - 2026-08-02
+
+### Added
+
+- ⚖️ назначение судьи на конкретный матч;
+- 🔴 live-session со строгими переходами start / pause / resume / end;
+- ⏱️ активный таймер матча без учёта пауз;
+- 📜 referee timeline для notes, warnings, penalties и technical issues;
+- 📡 broadcast metadata: platform, URL, язык, кастеры, статус и featured flag;
+- 🖥️ standalone Referee Console `/referee.html?id=<MATCH_UUID>`;
+- 🌐 публичный Live Match Center `/match.html?id=<MATCH_UUID>`;
+- 🔄 автоматическое обновление публичной страницы каждые 15 секунд;
+- 📊 live analytics: длительность, паузы, no-show, переносы, incidents и broadcasts;
+- 🗃️ миграция `0006_referee_broadcast`;
+- 📚 руководство `docs/referee-broadcast.md`;
+- 🧪 unit-тесты live state machine и duration analytics.
+
+### Changed
+
+- версия API, Python-пакета и frontend повышена до `0.7.0`;
+- broadcast автоматически переходит в `live` и `ended` вместе с live-session;
+- публичный match endpoint возвращает команды, карты, veto, broadcast и безопасный timeline;
+- WebSocket и audit log получают live, referee, broadcast и timeline события.
+
+### Security
+
+- судьёй матча может быть только пользователь с ролью `judge`, `organizer` или `owner`;
+- `judge` управляет только назначенным ему матчем;
+- lifecycle events нельзя подделать через ручной timeline endpoint;
+- публичный endpoint не раскрывает `event_data` и идентификатор автора incident;
+- stream URL принимается только с протоколом HTTP или HTTPS.
+
 ## [0.6.0] - 2026-08-02
 
 ### Added
