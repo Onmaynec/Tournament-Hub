@@ -83,6 +83,9 @@ class MatchTimelineEventType(StrEnum):
     PENALTY = "penalty"
     TECHNICAL_ISSUE = "technical_issue"
     BROADCAST = "broadcast"
+    HANDOFF = "handoff"
+    REPLAY_MARKER = "replay_marker"
+    SLA_ALERT = "sla_alert"
 
 
 class BroadcastPlatform(StrEnum):
@@ -98,6 +101,41 @@ class BroadcastStatus(StrEnum):
     SCHEDULED = "scheduled"
     LIVE = "live"
     ENDED = "ended"
+
+
+class MatchCrewRole(StrEnum):
+    LEAD_REFEREE = "lead_referee"
+    ASSISTANT_REFEREE = "assistant_referee"
+    OBSERVER = "observer"
+    PRODUCER = "producer"
+
+
+class CrewMemberStatus(StrEnum):
+    ACTIVE = "active"
+    HANDED_OFF = "handed_off"
+    REMOVED = "removed"
+
+
+class ReplayMarkerType(StrEnum):
+    HIGHLIGHT = "highlight"
+    REVIEW = "review"
+    PENALTY = "penalty"
+    TECHNICAL = "technical"
+    MAP_START = "map_start"
+    MAP_END = "map_end"
+
+
+class SlaAlertKind(StrEnum):
+    CHECK_IN = "check_in"
+    START_DELAY = "start_delay"
+    LONG_PAUSE = "long_pause"
+    BROADCAST_OFFLINE = "broadcast_offline"
+
+
+class SlaAlertStatus(StrEnum):
+    OPEN = "open"
+    ACKNOWLEDGED = "acknowledged"
+    RESOLVED = "resolved"
 
 
 class UserRole(StrEnum):
