@@ -229,7 +229,6 @@ class OverlayTemplateRead(BaseModel):
     logo_url: str
     sponsor_text: str
     is_default: bool
-    created_by_id: UUID | None
     created_at: datetime
     updated_at: datetime
 
