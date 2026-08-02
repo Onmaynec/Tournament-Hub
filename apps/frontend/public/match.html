@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tournament Hub · Live Match</title>
+  <style>
+    :root{font-family:Inter,system-ui,sans-serif;color:#eef2ff;background:#060910}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% -20%,#38216d 0,transparent 38%),radial-gradient(circle at 5% 80%,#0c3341 0,transparent 28%),#060910}.shell{width:min(1280px,calc(100% - 28px));margin:auto;padding:25px 0 60px}.top,.score,.meta,.broadcast{display:flex;align-items:center;justify-content:space-between;gap:16px}.top{margin-bottom:18px}.eyebrow{color:#a78bfa;font-size:11px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}.pill{padding:8px 12px;border-radius:999px;border:1px solid #35415c;background:#141b2c;color:#c4b5fd;font-weight:900}.live{color:#fecaca;border-color:#be123c;background:rgba(190,18,60,.16)}.panel{background:rgba(15,22,37,.88);border:1px solid #263149;border-radius:20px;padding:22px;margin-bottom:16px;box-shadow:0 22px 65px rgba(0,0,0,.2)}.score{padding:clamp(24px,5vw,56px);text-align:center}.team{flex:1}.team h2{font-size:clamp(24px,4vw,46px);margin:8px 0}.tag{color:#a78bfa;font-weight:900}.scoreline{font-size:clamp(46px,8vw,86px);font-weight:950;white-space:nowrap}.muted{color:#94a3b8}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.map,.event{background:#0b1220;border:1px solid #263149;border-radius:12px;padding:13px}.event{border-left:3px solid #8b5cf6}.timeline{display:grid;gap:9px}.event b,.event small{display:block}.event small{color:#71809d;margin-top:5px}.broadcast{background:linear-gradient(135deg,rgba(124,58,237,.28),rgba(14,116,144,.18));border-color:#6d4cc4}.watch{display:inline-block;padding:12px 18px;border-radius:11px;background:#ef4444;color:white;text-decoration:none;font-weight:900}.empty{text-align:center;padding:55px 20px}.error{color:#fda4af}a{color:#c4b5fd}h1,h2,h3,p{margin-top:0}@media(max-width:780px){.grid{grid-template-columns:1fr}.top,.score,.broadcast{align-items:flex-start;flex-direction:column}.score{align-items:stretch}.scoreline{order:-1}.team{width:100%}}
+  </style>
+</head>
+<body>
+<main class="shell">
+  <header class="top"><div><p class="eyebrow">Tournament Hub v0.7 · Public Match Center</p><h1 id="title">Live match</h1><a href="/">← Tournament Hub</a></div><span id="state" class="pill">loading</span></header>
+  <div id="error" class="panel empty" hidden></div>
+  <div id="app" hidden>
+    <section id="broadcast" class="panel broadcast" hidden><div><p class="eyebrow">Featured broadcast</p><h2 id="broadcastTitle"></h2><p id="broadcastMeta" class="muted"></p></div><a id="watch" class="watch" target="_blank" rel="noopener">▶ Смотреть трансляцию</a></section>
+    <section class="panel score"><div class="team"><span id="tagA" class="tag"></span><h2 id="teamA">TBD</h2><p id="checkA" class="muted"></p></div><div class="scoreline"><span id="scoreA">—</span>:<span id="scoreB">—</span></div><div class="team"><span id="tagB" class="tag"></span><h2 id="teamB">TBD</h2><p id="checkB" class="muted"></p></div></section>
+    <section class="panel meta"><div><p class="eyebrow">Series</p><b id="series"></b></div><div><p class="eyebrow">Schedule</p><b id="schedule"></b></div><div><p class="eyebrow">Referee</p><b id="referee"></b></div><div><p class="eyebrow">Active time</p><b id="clock">00:00:00</b></div></section>
+    <div class="grid"><section class="panel"><p class="eyebrow">Maps</p><h2>Серия</h2><div id="maps" class="maps"></div></section><section class="panel"><p class="eyebrow">Veto</p><h2>Pick & ban</h2><div id="veto" class="timeline"></div></section></div>
+    <section class="panel"><p class="eyebrow">Live timeline</p><h2>Ход матча</h2><div id="timeline" class="timeline"></div></section>
+  </div>
+</main>
+<script>
+const matchId=new URLSearchParams(location.search).get('id'),app=document.getElementById('app'),error=document.getElementById('error');let data=null,ticker=null;
+const $=id=>document.getElementById(id);const esc=v=>String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+function duration(seconds){seconds=Math.max(0,Number(seconds||0));return [Math.floor(seconds/3600),Math.floor(seconds%3600/60),seconds%60].map(v=>String(v).padStart(2,'0')).join(':')}
+function render(){
+ $('title').textContent=`${data.tournament.name} · Матч #${data.match.number}`;document.title=`${data.participant_a_name||'TBD'} vs ${data.participant_b_name||'TBD'} · Tournament Hub`;
+ $('state').textContent=data.session.state.toUpperCase();$('state').className='pill '+(data.session.state==='live'?'live':'');$('teamA').textContent=data.participant_a_name||'TBD';$('teamB').textContent=data.participant_b_name||'TBD';$('tagA').textContent=data.participant_a_tag?`[${data.participant_a_tag}]`:'';$('tagB').textContent=data.participant_b_tag?`[${data.participant_b_tag}]`:'';
+ $('scoreA').textContent=data.match.score_a??'—';$('scoreB').textContent=data.match.score_b??'—';$('checkA').textContent=data.match.participant_a_checked_in?'✓ Check-in':'Ожидается check-in';$('checkB').textContent=data.match.participant_b_checked_in?'✓ Check-in':'Ожидается check-in';$('series').textContent=data.match.series_format.toUpperCase();$('schedule').textContent=data.match.scheduled_at?new Date(data.match.scheduled_at).toLocaleString():'Не назначено';$('referee').textContent=data.referee_name||'Не назначен';
+ $('maps').innerHTML=data.maps.length?data.maps.map(m=>`<div class="map"><b>#${m.map_number} ${esc(m.map_name)}</b><p class="muted">${m.score_a??'—'}:${m.score_b??'—'} · ${esc(m.status)}</p></div>`).join(''):'<p class="muted">Карты появятся после veto.</p>';
+ $('veto').innerHTML=data.veto.length?data.veto.map(v=>`<div class="event"><b>${v.sequence}. ${esc(v.action)} · ${esc(v.map_name)}</b></div>`).join(''):'<p class="muted">Veto ещё не начат.</p>';
+ $('timeline').innerHTML=data.timeline.length?data.timeline.slice().reverse().map(e=>`<div class="event"><b>${e.sequence}. ${esc(e.event_type)}</b><span>${esc(e.note)}</span><small>${new Date(e.occurred_at).toLocaleString()}</small></div>`).join(''):'<p class="muted">Live-событий пока нет.</p>';
+ const b=data.broadcast;$('broadcast').hidden=!b;if(b){$('broadcastTitle').textContent=b.title||`${data.participant_a_name||'TBD'} vs ${data.participant_b_name||'TBD'}`;$('broadcastMeta').textContent=`${b.platform} · ${b.language} · ${b.caster_names||'casters TBA'} · ${b.status}`;$('watch').href=b.stream_url}
+ clearInterval(ticker);const started=data.session.started_at?new Date(data.session.started_at).getTime():null;ticker=setInterval(()=>{let seconds=data.session.active_duration_seconds||0;if(started&&data.session.state==='live')seconds=Math.max(seconds,Math.floor((Date.now()-started)/1000)-(data.session.total_pause_seconds||0));$('clock').textContent=duration(seconds)},1000);
+}
+async function load(){if(!matchId){error.hidden=false;error.innerHTML='<h2 class="error">Match ID не указан</h2><p>Откройте страницу как <code>/match.html?id=&lt;UUID&gt;</code>.</p>';return}try{const response=await fetch(`/api/v1/public/matches/${matchId}`);const body=await response.json();if(!response.ok)throw new Error(body.detail||`HTTP ${response.status}`);data=body;error.hidden=true;app.hidden=false;render()}catch(e){app.hidden=true;error.hidden=false;error.innerHTML=`<h2 class="error">Матч недоступен</h2><p>${esc(e.message)}</p>`}}
+load();setInterval(load,15000);
+</script>
+</body>
+</html>
