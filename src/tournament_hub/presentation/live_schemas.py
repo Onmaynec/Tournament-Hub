@@ -34,7 +34,7 @@ class RefereeAssignmentRead(BaseModel):
 
 
 class LiveSessionRead(BaseModel):
-    id: UUID
+    id: UUID | None
     match_id: UUID
     state: MatchLiveState
     started_at: datetime | None
