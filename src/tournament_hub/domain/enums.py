@@ -103,6 +103,36 @@ class BroadcastStatus(StrEnum):
     ENDED = "ended"
 
 
+class BroadcastDestinationStatus(StrEnum):
+    DRAFT = "draft"
+    STANDBY = "standby"
+    LIVE = "live"
+    DEGRADED = "degraded"
+    FAILED = "failed"
+    ENDED = "ended"
+
+
+class VodProvider(StrEnum):
+    TWITCH = "twitch"
+    YOUTUBE = "youtube"
+    KICK = "kick"
+    VK = "vk"
+    CUSTOM = "custom"
+
+
+class VodSyncStatus(StrEnum):
+    PENDING = "pending"
+    SYNCED = "synced"
+    FAILED = "failed"
+
+
+class ClipExportStatus(StrEnum):
+    QUEUED = "queued"
+    PROCESSING = "processing"
+    READY = "ready"
+    FAILED = "failed"
+
+
 class MatchCrewRole(StrEnum):
     LEAD_REFEREE = "lead_referee"
     ASSISTANT_REFEREE = "assistant_referee"
