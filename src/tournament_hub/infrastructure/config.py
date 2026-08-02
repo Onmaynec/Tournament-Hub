@@ -3,6 +3,8 @@ from functools import lru_cache
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from tournament_hub.domain.enums import VodProvider
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
@@ -40,6 +42,17 @@ class Settings(BaseSettings):
     sla_start_delay_seconds: int = 600
     sla_long_pause_seconds: int = 300
     sla_broadcast_offline_seconds: int = 120
+    provider_webhook_secret_twitch: str = ""
+    provider_webhook_secret_youtube: str = ""
+    provider_webhook_secret_kick: str = ""
+    provider_webhook_secret_vk: str = ""
+    provider_webhook_secret_custom: str = ""
+    provider_webhook_tolerance_seconds: int = 300
+    provider_adapter_modules: str = ""
+    clip_worker_poll_seconds: int = 3
+    clip_worker_max_attempts: int = 5
+    clip_worker_lease_seconds: int = 60
+    clip_worker_retry_base_seconds: int = 5
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""
@@ -59,6 +72,15 @@ class Settings(BaseSettings):
             for value in self.oauth_allowed_redirects.split(",")
             if value.strip()
         }
+
+    def provider_webhook_secret(self, provider: VodProvider) -> str:
+        return {
+            VodProvider.TWITCH: self.provider_webhook_secret_twitch,
+            VodProvider.YOUTUBE: self.provider_webhook_secret_youtube,
+            VodProvider.KICK: self.provider_webhook_secret_kick,
+            VodProvider.VK: self.provider_webhook_secret_vk,
+            VodProvider.CUSTOM: self.provider_webhook_secret_custom,
+        }[provider]
 
 
 @lru_cache
