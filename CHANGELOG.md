@@ -2,6 +2,41 @@
 
 Все значимые изменения Tournament Hub фиксируются в этом файле.
 
+## [0.9.0] - 2026-08-02
+
+### Added
+
+- ⏱️ автоматический SLA scheduler внутри delivery worker;
+- 🔒 Redis-lock для безопасной работы нескольких worker-инстансов;
+- 📊 Prometheus-метрики SLA scan, opened и auto-resolved alerts;
+- 📡 multi-destination broadcast с primary/standby topology;
+- 🩺 health score, failure counter и ручной/автоматический failover;
+- 🎬 provider-neutral VOD sync для Twitch, YouTube, Kick, VK и custom providers;
+- ✂️ clip export jobs из replay markers с безопасным pre-roll/post-roll;
+- 🎨 tournament-level branded overlay templates;
+- 🖥️ отдельная Broadcast Reliability Console `/reliability.html?id=<MATCH_UUID>`;
+- 📋 версионируемый post-match production report с grade A–F;
+- 🗃️ миграция `0008_broadcast_reliability`;
+- 📚 руководство `docs/broadcast-reliability.md`;
+- 🧪 unit-тесты scheduler, failover, clip window и report grading.
+
+### Changed
+
+- версия API, Python-пакета и frontend повышена до `0.9.0`;
+- активное failover-направление синхронизируется с legacy `MatchBroadcast`;
+- overlay поддерживает safe design tokens, logo и layouts `scorebar`, `compact`, `lower_third`;
+- delivery worker теперь одновременно обслуживает notification outbox и SLA scheduler;
+- README и roadmap обновлены под broadcast reliability lifecycle.
+
+### Security
+
+- observer остаётся read-only, write-actions доступны только назначенному production crew;
+- provider credentials не сохраняются в VOD assets;
+- stream, VOD, clip и logo URLs проходят protocol validation;
+- overlay не принимает произвольный CSS или внутренние production metadata;
+- failover, VOD, clip, template binding и report generation записываются в audit log;
+- публичный branded overlay возвращает только безопасную read model.
+
 ## [0.8.0] - 2026-08-02
 
 ### Added

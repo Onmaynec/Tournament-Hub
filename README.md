@@ -2,9 +2,9 @@
 
 # 🏆 Tournament Hub
 
-### Турниры в Telegram, Discord и Web — от регистрации до live-production
+### Турниры в Telegram, Discord и Web — от регистрации до отказоустойчивого live-production
 
-[![Version](https://img.shields.io/badge/version-0.8.0-22d3ee)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.9.0-22d3ee)](CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
@@ -19,19 +19,20 @@
 
 ---
 
-## 🌟 Что нового в v0.8
+## 🌟 Что нового в v0.9
 
-- 👥 multi-referee production crew;
-- 🔁 lead-referee handoff с полной историей;
-- 🎞️ replay и VOD markers по активному таймеру;
-- 🚨 live SLA alerts и автоматическая escalation;
-- ⚡ мгновенные public WebSocket updates;
-- 🖼️ browser-source overlay для OBS и vMix;
-- 🎨 transparent, dark и light overlay themes;
-- 🖥️ отдельная Live Production Console;
-- 🗃️ миграция `0007_live_production`.
+- ⏱️ автоматический SLA scheduler в delivery worker;
+- 🔒 Redis-lock для нескольких worker-инстансов;
+- 📡 multi-destination broadcast;
+- 🩺 health score, failure counter и автоматический failover;
+- 🎬 provider-neutral VOD sync;
+- ✂️ clip export из replay markers;
+- 🎨 брендируемые overlay templates;
+- 📋 post-match production report с grade A–F;
+- 🖥️ отдельная Broadcast Reliability Console;
+- 🗃️ миграция `0008_broadcast_reliability`.
 
-Документация: [docs/live-production.md](docs/live-production.md).
+Документация: [docs/broadcast-reliability.md](docs/broadcast-reliability.md).
 
 ## ✨ Возможности
 
@@ -67,12 +68,11 @@
 
 ### ⚖️ Referee & Broadcast Center
 
-- назначение lead referee на конкретный матч;
+- назначение lead referee на матч;
 - live lifecycle `start → pause → resume → end`;
 - активное время без учёта пауз;
 - warnings, penalties и technical incidents;
 - Twitch, YouTube, Kick, VK и custom broadcast metadata;
-- автоматическая синхронизация broadcast с live lifecycle;
 - публичный безопасный match timeline.
 
 ### 🎬 Live Production Suite
@@ -86,45 +86,83 @@ Crew roles:
 
 Production-возможности:
 
-- атомарная смена lead referee без остановки матча;
-- история смен с audit и timeline events;
-- replay markers с типом, картой, таймкодом и public/private режимом;
-- marker offset считается по серверному live clock;
-- SLA для check-in, задержки старта, длинной паузы и offline stream;
-- severity повышается при превышении порога в 2 и 4 раза;
-- повторный scan обновляет alert без дубликатов;
-- исчезнувшие нарушения автоматически закрываются;
-- публичный WebSocket получает все match и production events;
-- overlay доступен по match UUID и стабильному slug.
+- атомарная смена lead referee;
+- replay markers по серверному active clock;
+- SLA alerts и severity escalation;
+- public match-specific WebSocket;
+- browser-source overlay для OBS и vMix;
+- transparent, dark и light themes.
 
-### 👥 Аккаунты и команды
+### 📡 Broadcast Reliability
 
-- единый Telegram ↔ Discord ↔ email профиль;
-- одноразовые linking codes через Redis `GETDEL`;
-- капитан, заместитель, игрок и запасной;
-- приглашения с TTL и roster lock;
-- audit log и notification preferences.
+#### SLA scheduler
 
-### 🎮 Discord Automation и Delivery
+Delivery worker автоматически проверяет:
 
-- приватные match-room и роли турнира;
-- lifecycle `archive`, `delete` или `keep`;
-- PostgreSQL outbox + Redis queue;
-- Telegram, Discord DM и SMTP adapters;
-- idempotency key, exponential backoff и dead-letter;
-- Telegram FSM и Discord Modal/Select мастера.
+- просроченный check-in;
+- задержку старта;
+- длинную паузу;
+- live match без активного broadcast.
+
+Redis-lock гарантирует один scan на интервал даже при нескольких worker-инстансах. Нарушения обновляются идемпотентно, а восстановившиеся SLA автоматически закрываются.
+
+#### Multi-destination и failover
+
+Для матча можно настроить primary и несколько standby destinations. Каждое направление хранит:
+
+- platform и stream URL;
+- priority;
+- status;
+- health score;
+- failure count;
+- provider metadata.
+
+При отказе primary Tournament Hub выбирает лучший доступный резерв. Активное направление синхронизируется с legacy `MatchBroadcast`, поэтому старые клиенты продолжают работать.
+
+#### VOD и clips
+
+- Twitch, YouTube, Kick, VK и custom VOD assets;
+- provider video ID и безопасная metadata;
+- replay marker → clip job;
+- серверный pre-roll/post-roll;
+- защита от выхода таймкода за границы VOD;
+- состояния `queued`, `processing`, `ready`, `failed`.
+
+#### Branded overlays
+
+Tournament-level templates поддерживают:
+
+- `scorebar`, `compact`, `lower_third`;
+- transparent, dark и light themes;
+- primary/accent/text colors;
+- logo URL и sponsor text.
+
+Произвольный CSS не принимается: public overlay получает только безопасные design tokens.
+
+#### Production report
+
+После завершения матча создаётся версионируемый отчёт:
+
+- active и pause duration;
+- crew и handoffs;
+- incidents и SLA alerts;
+- replay markers, VOD и clips;
+- destination failures;
+- grade A–F;
+- детерминированный summary.
 
 ## 🌐 Web-страницы
 
 ```text
-/                                  # Organizer Console
-/referee.html?id=<MATCH_UUID>       # Referee Console
-/production.html?id=<MATCH_UUID>    # Live Production Suite
-/match.html?id=<MATCH_UUID>         # Public Match Center
-/overlay.html?slug=<OVERLAY_SLUG>   # OBS/vMix browser source
+/                                   # Organizer Console
+/referee.html?id=<MATCH_UUID>        # Referee Console
+/production.html?id=<MATCH_UUID>     # Live Production Suite
+/reliability.html?id=<MATCH_UUID>    # Broadcast Reliability
+/match.html?id=<MATCH_UUID>          # Public Match Center
+/overlay.html?slug=<OVERLAY_SLUG>    # Branded OBS/vMix source
 ```
 
-Public Match Center использует WebSocket и автоматически переключается на fallback reload при потере соединения.
+Public Match Center и overlay используют WebSocket с fallback reload.
 
 ## 🧱 Архитектура
 
@@ -135,21 +173,22 @@ flowchart LR
     ORG[Organizer Console] --> API
     REF[Referee Console] --> API
     PROD[Production Console] --> API
+    REL[Reliability Console] --> API
     PUBLIC[Public Match] <--> MWS[Match WebSocket]
-    OVERLAY[Broadcast Overlay] <--> MWS
+    OVERLAY[Branded Overlay] <--> MWS
 
     API --> APP[Application Services]
     APP --> DB[(PostgreSQL)]
     API --> REDIS[(Redis)]
-    REDIS --> DELIVERY[Delivery Worker]
+    REDIS --> DELIVERY[Delivery + SLA Worker]
     REDIS --> AUTOMATION[Discord Automation]
 ```
 
 Слои:
 
 - `domain` — enums, exceptions и чистые правила;
-- `application` — сетки, ELO, state machines, SLA и marker rules;
-- `infrastructure` — SQLAlchemy, PostgreSQL, Redis, JWT и adapters;
+- `application` — сетки, ELO, state machines, SLA, failover и report grading;
+- `infrastructure` — SQLAlchemy, PostgreSQL, Redis, JWT и provider-neutral models;
 - `presentation` — REST, WebSocket и Pydantic schemas;
 - `apps` — API, worker, боты и Vite frontend.
 
@@ -159,22 +198,6 @@ flowchart LR
 git clone https://github.com/Onmaynec/Tournament-Hub.git
 cd Tournament-Hub
 cp .env.example .env
-```
-
-Минимальные секреты:
-
-```dotenv
-APP_SECRET_KEY=replace-with-a-long-random-secret
-BOT_SERVICE_TOKEN=replace-with-a-long-service-secret
-TELEGRAM_BOT_TOKEN=
-DISCORD_BOT_TOKEN=
-DISCORD_CLIENT_ID=
-DISCORD_CLIENT_SECRET=
-```
-
-Запуск:
-
-```bash
 docker compose up --build
 # с ботами:
 docker compose --profile bots up --build
@@ -188,25 +211,24 @@ docker compose --profile bots up --build
 - readiness: `http://localhost/ready`;
 - metrics: `http://localhost/metrics`.
 
-## 🧑‍💻 Разработка
+## ⚙️ SLA scheduler
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-# Windows PowerShell: .venv\Scripts\activate
-pip install -e ".[dev]"
-cp .env.example .env
-alembic upgrade head
-python scripts/seed.py
-uvicorn apps.api.main:app --reload
+```dotenv
+SLA_SCHEDULER_ENABLED=true
+SLA_SCHEDULER_INTERVAL_SECONDS=30
+SLA_CHECK_IN_GRACE_SECONDS=300
+SLA_START_DELAY_SECONDS=600
+SLA_LONG_PAUSE_SECONDS=300
+SLA_BROADCAST_OFFLINE_SECONDS=120
 ```
 
-Frontend:
+Prometheus metrics:
 
-```bash
-cd apps/frontend
-npm install
-npm run dev
+```text
+tournament_hub_sla_scans_total
+tournament_hub_sla_opened_total
+tournament_hub_sla_resolved_total
+tournament_hub_sla_last_scan_timestamp
 ```
 
 ## 🔌 Основные API
@@ -225,51 +247,39 @@ GET    /api/v1/tournaments/{id}/live-analytics
 GET    /api/v1/tournaments/{id}/sla-alerts
 ```
 
-### Match Operations
-
-```text
-PUT    /api/v1/matches/{id}/schedule
-POST   /api/v1/matches/{id}/check-in
-GET    /api/v1/matches/{id}/veto
-POST   /api/v1/matches/{id}/veto
-GET    /api/v1/matches/{id}/maps
-POST   /api/v1/matches/{id}/maps/{number}/result
-POST   /api/v1/matches/{id}/reschedule-requests
-POST   /api/v1/matches/{id}/technical-result
-POST   /api/v1/matches/{id}/substitutions
-```
-
-### Referee & Broadcast
+### Referee & Live Production
 
 ```text
 PUT    /api/v1/matches/{id}/referee
 GET    /api/v1/matches/{id}/live-console
-POST   /api/v1/matches/{id}/live/start
-POST   /api/v1/matches/{id}/live/pause
-POST   /api/v1/matches/{id}/live/resume
-POST   /api/v1/matches/{id}/live/end
+POST   /api/v1/matches/{id}/live/{action}
 POST   /api/v1/matches/{id}/timeline
 PUT    /api/v1/matches/{id}/broadcast
-GET    /api/v1/public/matches/{id}
-```
-
-### Live Production
-
-```text
 GET    /api/v1/matches/{id}/production-console
 PUT    /api/v1/matches/{id}/crew/{user_id}
-DELETE /api/v1/matches/{id}/crew/{user_id}
 POST   /api/v1/matches/{id}/crew/handoff
-GET    /api/v1/matches/{id}/replay-markers
 POST   /api/v1/matches/{id}/replay-markers
-POST   /api/v1/matches/{id}/sla/scan
-POST   /api/v1/sla-alerts/{id}/acknowledge
-POST   /api/v1/sla-alerts/{id}/resolve
 PUT    /api/v1/matches/{id}/overlay
-GET    /api/v1/public/matches/{id}/replay-markers
-GET    /api/v1/public/matches/{id}/overlay
-GET    /api/v1/public/overlays/{slug}
 WS     /api/v1/public/matches/{id}/ws
+```
+
+### Broadcast Reliability
+
+```text
+GET    /api/v1/matches/{id}/reliability-console
+POST   /api/v1/matches/{id}/broadcast-destinations
+PUT    /api/v1/broadcast-destinations/{id}/health
+POST   /api/v1/matches/{id}/broadcast-failover
+GET    /api/v1/matches/{id}/vod-assets
+POST   /api/v1/matches/{id}/vod-assets/sync
+POST   /api/v1/matches/{id}/clip-exports
+PUT    /api/v1/clip-exports/{id}
+GET    /api/v1/tournaments/{id}/overlay-templates
+POST   /api/v1/tournaments/{id}/overlay-templates
+PUT    /api/v1/matches/{id}/overlay-template
+GET    /api/v1/public/overlays/{slug}/render
+POST   /api/v1/matches/{id}/production-report
+GET    /api/v1/matches/{id}/production-report
 ```
 
 ## 🗃️ Миграции
@@ -282,6 +292,7 @@ WS     /api/v1/public/matches/{id}/ws
 0005_match_operations
 0006_referee_broadcast
 0007_live_production
+0008_broadcast_reliability
 ```
 
 ```bash
@@ -312,12 +323,12 @@ CI также собирает backend и frontend Docker images.
 - crew-level read/write permissions;
 - Discord OAuth2 `state`, redirect allowlist и refresh rotation;
 - HttpOnly Secure SameSite cookies;
-- ORM и Pydantic validation;
 - bot integrations защищены отдельным service token;
-- lifecycle и critical actions фиксируются в audit log;
-- private markers и production metadata не попадают в public APIs;
-- public overlay возвращает только безопасную read model;
-- секреты не записываются в логи.
+- provider credentials не сохраняются в VOD assets;
+- stream/VOD/logo/clip URLs валидируются;
+- overlay использует только безопасные design tokens;
+- public APIs не возвращают private markers, crew notes, SLA internals или audit metadata;
+- критические действия записываются в audit log.
 
 Подробнее: [SECURITY.md](SECURITY.md).
 
@@ -331,21 +342,25 @@ CI также собирает backend и frontend Docker images.
 - [x] Discord automation и delivery worker;
 - [x] BO1 / BO3 / BO5, map pool, veto и match operations;
 - [x] Organizer Console;
-- [x] Referee Console, broadcast metadata и public live match;
-- [x] duration, no-show, reschedule и incident analytics;
+- [x] Referee Console и public live match;
 - [x] multi-referee crew и handoff;
 - [x] VOD/replay markers;
 - [x] public match WebSocket;
 - [x] live SLA alerts и escalation;
-- [x] broadcast overlay и embed mode.
+- [x] broadcast overlay и embed mode;
+- [x] automatic SLA scheduler;
+- [x] multi-destination broadcast и failover;
+- [x] VOD provider sync и clip export workflow;
+- [x] branded overlay templates;
+- [x] post-match production reports.
 
 ### Следующая версия
 
-- автоматический SLA scheduler в delivery worker;
-- multi-destination broadcast и failover;
-- VOD provider sync и clip export;
-- брендируемые overlay templates;
-- post-match production report и incident summary.
+- signed provider webhooks и adapter SDK;
+- отдельный clip-processing worker;
+- PDF/CSV production report export;
+- organization workspaces и multi-tenancy;
+- reliability history dashboard и SLO trends.
 
 ## 📚 Документация
 
@@ -354,7 +369,7 @@ CI также собирает backend и frontend Docker images.
 - [Organizer Console](docs/organizer-console.md)
 - [Referee & Broadcast Center](docs/referee-broadcast.md)
 - [Live Production Suite](docs/live-production.md)
-- [Live Production API examples](docs/live-production-examples.md)
+- [Broadcast Reliability](docs/broadcast-reliability.md)
 - [Аккаунты и команды](docs/identity-and-teams.md)
 - [Discord Automation](docs/discord-automation.md)
 - [Delivery Worker](docs/notifications.md)
