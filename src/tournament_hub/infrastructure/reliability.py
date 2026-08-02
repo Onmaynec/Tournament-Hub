@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tournament_hub.application.production import SlaPolicy, SlaSnapshot, evaluate_sla
 from tournament_hub.application.reliability import SchedulerResult
-from tournament_hub.domain.enums import MatchStatus, SlaAlertStatus
+from tournament_hub.domain.enums import MatchLiveState, MatchStatus, SlaAlertStatus
 from tournament_hub.infrastructure.live_models import MatchBroadcast, MatchLiveSession
 from tournament_hub.infrastructure.models import Match
 from tournament_hub.infrastructure.production_models import MatchSlaAlert
@@ -47,7 +47,7 @@ async def scan_sla_matches(
             check_in_deadline=match.check_in_deadline,
             participant_a_checked_in=match.participant_a_checked_in,
             participant_b_checked_in=match.participant_b_checked_in,
-            live_state=live.state if live is not None else SlaSnapshot.live_state,
+            live_state=live.state if live is not None else MatchLiveState.NOT_STARTED,
             live_started_at=live.started_at if live is not None else None,
             paused_at=live.paused_at if live is not None else None,
             broadcast_status=broadcast.status if broadcast is not None else None,
