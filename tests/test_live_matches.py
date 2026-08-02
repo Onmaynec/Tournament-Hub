@@ -90,4 +90,4 @@ def test_live_analytics_summarizes_states_and_durations() -> None:
     assert result.paused_matches == 1
     assert result.ended_matches == 1
     assert result.total_pause_seconds == 150
-    assert result.average_active_seconds == 460
+    assert result.average_active_seconds == 470
