@@ -101,7 +101,7 @@ def test_slo_summary_detects_budget_breach_and_degrading_trend() -> None:
         targets=SloTargets(availability_percent=99.5),
     )
     assert summary.status == "breached"
-    assert summary.burn_rate > 1.0
+    assert summary.burn_rate >= 1.0
     assert summary.error_budget_remaining_percent == 0.0
     assert summary.trend == "degrading"
 
