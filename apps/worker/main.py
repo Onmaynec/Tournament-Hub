@@ -20,6 +20,10 @@ from tournament_hub.infrastructure.delivery import (
 )
 from tournament_hub.infrastructure.models import NotificationOutbox
 from tournament_hub.infrastructure.reliability import scan_sla_matches
+from tournament_hub.infrastructure.slo import (
+    capture_active_tournament_snapshots,
+    prune_slo_snapshots,
+)
 
 settings = get_settings()
 policy = RetryPolicy(max_attempts=settings.delivery_max_attempts)
@@ -36,6 +40,18 @@ sla_scans_total = Counter("tournament_hub_sla_scans_total", "Automatic SLA scans
 sla_opened_total = Counter("tournament_hub_sla_opened_total", "SLA alerts opened")
 sla_resolved_total = Counter("tournament_hub_sla_resolved_total", "SLA alerts auto-resolved")
 sla_last_scan = Gauge("tournament_hub_sla_last_scan_timestamp", "Last successful SLA scan")
+slo_snapshots_total = Counter(
+    "tournament_hub_slo_snapshots_total",
+    "Tournament reliability snapshots captured",
+)
+slo_pruned_total = Counter(
+    "tournament_hub_slo_snapshots_pruned_total",
+    "Expired reliability snapshots removed",
+)
+slo_last_snapshot = Gauge(
+    "tournament_hub_slo_last_snapshot_timestamp",
+    "Last successful SLO snapshot cycle",
+)
 
 
 async def _due_envelope() -> DeliveryEnvelope | None:
@@ -129,6 +145,42 @@ async def _run_sla_scheduler(redis: Redis) -> None:
     )
 
 
+async def _run_slo_snapshot_scheduler(redis: Redis) -> None:
+    if not settings.slo_snapshot_enabled:
+        return
+    interval = max(60, settings.slo_snapshot_interval_seconds)
+    acquired = await redis.set(
+        "tournament-hub:slo-snapshot:lock",
+        datetime.now(UTC).isoformat(),
+        ex=interval,
+        nx=True,
+    )
+    if not acquired:
+        return
+    async with SessionFactory() as session:
+        snapshots = await capture_active_tournament_snapshots(session)
+        pruned = await prune_slo_snapshots(
+            session,
+            retention_days=settings.slo_snapshot_retention_days,
+        )
+        await session.commit()
+    slo_snapshots_total.inc(len(snapshots))
+    slo_pruned_total.inc(pruned)
+    completed_at = datetime.now(UTC)
+    slo_last_snapshot.set(completed_at.timestamp())
+    await redis.set(
+        "tournament-hub:slo-snapshot:last-result",
+        json.dumps(
+            {
+                "captured_snapshots": len(snapshots),
+                "pruned_snapshots": pruned,
+                "completed_at": completed_at.isoformat(),
+            }
+        ),
+        ex=max(interval * 4, 1200),
+    )
+
+
 async def run_worker() -> None:
     redis = Redis.from_url(settings.redis_url, decode_responses=True)
     queue = NotificationQueue(redis)
@@ -140,6 +192,7 @@ async def run_worker() -> None:
                 ex=120,
             )
             await _run_sla_scheduler(redis)
+            await _run_slo_snapshot_scheduler(redis)
             queue_depth.set(await redis.llen(settings.delivery_queue_name))
             envelope = await queue.pop(block_seconds=settings.delivery_poll_seconds)
             if envelope is None:
