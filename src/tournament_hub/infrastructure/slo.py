@@ -183,4 +183,4 @@ async def prune_slo_snapshots(
             TournamentReliabilitySnapshot.captured_at < cutoff
         )
     )
-    return int(result.rowcount or 0)
+    return int(getattr(result, "rowcount", 0) or 0)
