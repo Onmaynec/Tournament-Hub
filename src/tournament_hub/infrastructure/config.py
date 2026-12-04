@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     sla_start_delay_seconds: int = 600
     sla_long_pause_seconds: int = 300
     sla_broadcast_offline_seconds: int = 120
+    slo_snapshot_enabled: bool = True
+    slo_snapshot_interval_seconds: int = 300
+    slo_snapshot_retention_days: int = 90
     provider_webhook_secret_twitch: str = ""
     provider_webhook_secret_youtube: str = ""
     provider_webhook_secret_kick: str = ""
