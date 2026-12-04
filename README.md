@@ -4,7 +4,8 @@
 
 ### Турниры в Telegram, Discord и Web — от регистрации до отказоустойчивого live-production
 
-[![Version](https://img.shields.io/badge/version-0.10.0-22d3ee)](CHANGELOG.md)
+[![Версия](https://img.shields.io/badge/version-0.11.0-22d3ee)](CHANGELOG.md)
+[![Проверки](https://github.com/Onmaynec/Tournament-Hub/actions/workflows/ci.yml/badge.svg)](https://github.com/Onmaynec/Tournament-Hub/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
@@ -19,7 +20,20 @@
 
 ---
 
-## 🌟 Что нового в v0.10
+> **Статус:** версия 0.11.0 в `main`, проверенная автоматическими тестами. Для эксплуатации нужны собственные PostgreSQL, Redis и настройки интеграций; внешние провайдеры проверяются на своём стенде.
+
+## Что нового в v0.11
+
+- исторические снимки надёжности активных турниров;
+- availability, redundancy coverage, failover readiness и health score;
+- error budget, burn rate и тренды по заданному окну;
+- периодический сбор с Redis-lock и удалением старых снимков по retention policy;
+- SLO API и консоль `/slo.html?id=<TOURNAMENT_UUID>`;
+- миграция `0010_slo_intelligence`.
+
+[Руководство по SLO](docs/slo-intelligence.md).
+
+## Что нового в v0.10
 
 - 🔐 подписанные HMAC-SHA256 provider webhooks;
 - 🕒 timestamp replay window и idempotent event receipts;
@@ -34,7 +48,7 @@
 
 Документация: [docs/provider-media-pipeline.md](docs/provider-media-pipeline.md).
 
-## ✨ Возможности
+## Возможности
 
 ### 🏟️ Турниры и сетки
 
@@ -172,6 +186,7 @@ Tournament-level templates поддерживают:
 /production.html?id=<MATCH_UUID>     # Live Production Suite
 /reliability.html?id=<MATCH_UUID>    # Broadcast Reliability
 /media.html?id=<MATCH_UUID>          # Provider Media Pipeline
+/slo.html?id=<TOURNAMENT_UUID>       # SLO Dashboard
 /match.html?id=<MATCH_UUID>          # Public Match Center
 /overlay.html?slug=<OVERLAY_SLUG>    # Branded OBS/vMix source
 ```
@@ -209,7 +224,7 @@ flowchart LR
 - `presentation` — REST, WebSocket и Pydantic schemas;
 - `apps` — API, delivery/SLA worker, clip worker, боты и Vite frontend.
 
-## 🚀 Быстрый запуск
+## Быстрый старт
 
 ```bash
 git clone https://github.com/Onmaynec/Tournament-Hub.git
@@ -415,16 +430,16 @@ CI также собирает backend и frontend Docker images.
 - [x] post-match production reports;
 - [x] signed provider webhooks и adapter SDK;
 - [x] отдельный clip-processing worker;
-- [x] PDF/CSV production report exports.
+- [x] PDF/CSV production report exports;
+- [x] исторические снимки надёжности и SLO trends.
 
 ### Следующая версия
 
 - organization workspaces и multi-tenancy;
-- reliability history dashboard и SLO trends;
 - provider credential vault и secret rotation;
 - clip worker horizontal autoscaling dashboard.
 
-## 📚 Документация
+## Документация
 
 - [Архитектура](docs/architecture.md)
 - [Match Operations](docs/match-operations.md)
@@ -433,12 +448,19 @@ CI также собирает backend и frontend Docker images.
 - [Live Production Suite](docs/live-production.md)
 - [Broadcast Reliability](docs/broadcast-reliability.md)
 - [Provider Gateway & Media Pipeline](docs/provider-media-pipeline.md)
+- [SLO Intelligence](docs/slo-intelligence.md)
+- [История версий](CHANGELOG.md)
+- [Разработка и вклад](CONTRIBUTING.md)
 - [Аккаунты и команды](docs/identity-and-teams.md)
 - [Discord Automation](docs/discord-automation.md)
 - [Delivery Worker](docs/notifications.md)
 - [Развёртывание](docs/deployment.md)
 - [Безопасность](SECURITY.md)
 
-## 📄 Лицензия
+## Развитие
+
+Задачи обсуждаются в [Issues](https://github.com/Onmaynec/Tournament-Hub/issues); опубликованные версии — в [Releases](https://github.com/Onmaynec/Tournament-Hub/releases).
+
+## Лицензия
 
 Проект распространяется по лицензии [MIT](LICENSE).

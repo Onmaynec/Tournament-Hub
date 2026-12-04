@@ -2,6 +2,23 @@
 
 Все значимые изменения Tournament Hub фиксируются в этом файле.
 
+## [0.11.0] — интегрировано в main 2026-12-04
+
+### Добавлено
+
+- Снимки надёжности, SLO targets, error budget и burn rate.
+- Историческая модель availability, redundancy coverage, failover readiness и health score.
+- SLO Dashboard, API чтения и ручного снимка с аудитом.
+- Redis-locked планировщик, retention и метрики Prometheus.
+- Миграция `0010_slo_intelligence`, руководство и тесты.
+
+### Изменено
+
+- Версии Python/API и frontend синхронизированы на 0.11.0.
+- Автоматический сбор снимков запускается в delivery worker.
+
+[PR #17](https://github.com/Onmaynec/Tournament-Hub/pull/17) · [Руководство](docs/slo-intelligence.md). Отдельная публикация тега не заявляется.
+
 ## [0.10.0] - 2026-08-02
 
 ### Added
