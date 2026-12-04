@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tournament Hub · Media Pipeline</title>
+  <style>
+    :root{font-family:Inter,system-ui,sans-serif;color:#e5eef9;background:#07101f}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 20% 0,#172554 0,transparent 38%),#07101f}.wrap{width:min(1280px,94vw);margin:auto;padding:32px 0 64px}.top{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;flex-wrap:wrap}.eyebrow{color:#67e8f9;font-weight:900;letter-spacing:.14em;text-transform:uppercase}.title{font-size:clamp(32px,5vw,64px);font-weight:950;margin:8px 0}.sub{color:#9fb1c7;max-width:760px}.actions{display:flex;gap:10px;flex-wrap:wrap}.btn{border:0;border-radius:12px;padding:11px 15px;background:#1d4ed8;color:#fff;text-decoration:none;font-weight:850;cursor:pointer}.btn.alt{background:#182235}.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;margin-top:28px}.card{grid-column:span 12;background:rgba(9,18,34,.88);border:1px solid #24334a;border-radius:18px;padding:20px;box-shadow:0 22px 70px rgba(0,0,0,.25)}.half{grid-column:span 6}h2{margin:0 0 14px}.list{display:grid;gap:10px}.item{padding:14px;border-radius:13px;background:#0d192b;border:1px solid #22324a}.row{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.tag{font-size:12px;font-weight:900;padding:5px 9px;border-radius:99px;background:#172554;color:#93c5fd}.ok{background:#123725;color:#86efac}.bad{background:#451a24;color:#fda4af}.muted{color:#93a4ba}.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-all}.empty{padding:28px;text-align:center;color:#8495aa;border:1px dashed #31415a;border-radius:14px}.error{margin-top:20px;padding:14px;border-radius:12px;background:#451a24;color:#fecdd3}.hidden{display:none}@media(max-width:800px){.half{grid-column:span 12}}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div><div class="eyebrow">Tournament Hub v0.10</div><h1 class="title">Media Pipeline</h1><p class="sub">Signed provider webhooks, clip-worker leases, retries and production report exports.</p></div>
+    <div class="actions"><a id="csv" class="btn" href="#">CSV report</a><a id="pdf" class="btn" href="#">PDF report</a><button id="refresh" class="btn alt">Refresh</button></div>
+  </header>
+  <div id="error" class="error hidden"></div>
+  <section class="grid">
+    <article class="card half"><h2>Clip jobs</h2><div id="clips" class="list"></div></article>
+    <article class="card half"><h2>Provider events</h2><div id="events" class="list"></div></article>
+  </section>
+</main>
+<script>
+const params=new URLSearchParams(location.search),matchId=params.get('id');const $=id=>document.getElementById(id);
+function esc(value){return String(value??'').replace(/[&<>'"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch]))}
+async function api(path){const response=await fetch(path,{credentials:'include'}),body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.detail||`HTTP ${response.status}`);return body}
+function badge(status){const bad=['failed','dead'].includes(status),ok=['ready','processed','synced'].includes(status);return `<span class="tag ${bad?'bad':ok?'ok':''}">${esc(status)}</span>`}
+function renderClips(items){$('clips').innerHTML=items.length?items.map(item=>`<div class="item"><div class="row"><b>${esc(item.start_seconds)}s → ${esc(item.end_seconds)}s</b>${badge(item.status)}</div><div class="muted">adapter: ${esc(item.adapter_name||'not claimed')} · attempts: ${esc(item.attempts??0)}</div><div class="mono muted">${esc(item.provider_job_id||item.clip_url||item.error||item.id)}</div></div>`).join(''):'<div class="empty">No clip jobs</div>'}
+function renderEvents(items){$('events').innerHTML=items.length?items.map(item=>`<div class="item"><div class="row"><b>${esc(item.provider)} · ${esc(item.event_type)}</b>${badge(item.status)}</div><div class="mono muted">${esc(item.event_id)}</div><div class="muted">${esc(item.error||new Date(item.received_at).toLocaleString())}</div></div>`).join(''):'<div class="empty">No provider events</div>'}
+async function load(){if(!matchId){$('error').textContent='Use ?id=<MATCH_UUID>';$('error').classList.remove('hidden');return}try{const [consoleData,events]=await Promise.all([api(`/api/v1/matches/${matchId}/reliability-console`),api(`/api/v1/matches/${matchId}/provider-events`)]);renderClips(consoleData.clip_exports||[]);renderEvents(events||[]);$('csv').href=`/api/v1/matches/${matchId}/production-report.csv`;$('pdf').href=`/api/v1/matches/${matchId}/production-report.pdf`;$('error').classList.add('hidden')}catch(error){$('error').textContent=error.message;$('error').classList.remove('hidden')}}
+$('refresh').onclick=load;load();setInterval(load,15000);
+</script>
+</body>
+</html>
